@@ -339,7 +339,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
                 )}
 
                 <div className="space-y-3">
-                  <input
+                  <input aria-label={tableMode ? 'Seu nome (opcional)' : 'Seu nome'}
                     value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
                     placeholder={tableMode ? 'Seu nome (opcional)' : 'Seu nome'}
                     className="w-full px-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-gray-300"
@@ -356,7 +356,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
                   </label>
                   {wantsPhone && (
                     <div>
-                      <input
+                      <input aria-label="Seu WhatsApp com DDD"
                         value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20}
                         type="tel" inputMode="tel" autoComplete="tel" placeholder="Seu WhatsApp com DDD"
                         className="w-full px-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-gray-300"
@@ -377,7 +377,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
                     </select>
                   )}
                   {effectiveMode === 'delivery' && (
-                    <textarea
+                    <textarea aria-label="Endereço de entrega (rua, número, bairro, complemento)"
                       value={address} onChange={(e) => setAddress(e.target.value)} maxLength={250} rows={2}
                       placeholder="Endereço de entrega (rua, número, bairro, complemento)"
                       className="w-full px-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-gray-300 resize-none"
@@ -398,7 +398,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
                     ))}
                   </div>
                   {payment === 'cash' && (
-                    <input
+                    <input aria-label="Troco para quanto? (opcional)"
                       value={changeFor}
                       onChange={(e) => setChangeFor(e.target.value ? centsToInput(inputToCents(e.target.value)) : '')}
                       inputMode="numeric"
@@ -408,7 +408,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
                   )}
                 </div>
 
-                <textarea
+                <textarea aria-label="Observações (ex: sem cebola, ponto da carne...)"
                   value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} rows={2}
                   placeholder="Observações (ex: sem cebola, ponto da carne...)"
                   className="w-full px-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-gray-300 resize-none"
@@ -440,7 +440,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
                     </div>
                   ) : (
                     <div className="flex gap-2">
-                      <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Cupom de desconto" maxLength={20}
+                      <input aria-label="Cupom de desconto" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Cupom de desconto" maxLength={20}
                         className="flex-grow px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-gray-300 uppercase" />
                       <button type="button" onClick={applyTyped} disabled={couponBusy} className="px-4 py-2 rounded-xl border font-medium text-gray-700 disabled:opacity-60">{couponBusy ? '...' : 'Aplicar'}</button>
                     </div>

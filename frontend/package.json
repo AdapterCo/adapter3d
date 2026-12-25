@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --test \"test/*.test.js\"",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/barlow": "^6.0.0",
+    "@fontsource/barlow-condensed": "^6.0.0",
     "axios": "^1.16.1",
     "lucide-react": "^1.16.0",
     "react": "^19.2.6",

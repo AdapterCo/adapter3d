@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { track, trackClick } from '../services/track';
 import { Share2, Link as LinkIcon, Phone, MessageCircle } from 'lucide-react';
@@ -9,6 +9,8 @@ import MenuProfile from './MenuProfile';
 import StorefrontProfile from './StorefrontProfile';
 import GoogleReviewButton from '../components/GoogleReviewButton';
 import DirectionsButton from '../components/DirectionsButton';
+import { copyText } from '../services/feedback';
+import { setProfileMeta, setRouteMeta } from '../services/pageMeta';
 
 // Brand icons (lucide-react 1.16 doesn't ship these — inline SVGs keep the build working)
 const Instagram = ({ className }) => (
@@ -52,7 +54,8 @@ const PixIcon = ({ className }) => (
 export default function PublicCard({ previewData }) {
   const { slug } = useParams();
   // _preview: o painel mostra o perfil sem contar visitas/cliques.
-  const [data, setData] = useState(previewData ? { ...previewData, _preview: true } : null);
+  const [loaded, setLoaded] = useState(null);
+  const data = useMemo(() => (previewData ? { ...previewData, _preview: true } : loaded), [previewData, loaded]);
   const [loading, setLoading] = useState(!previewData);
   const [copiedPix, setCopiedPix] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -69,9 +72,7 @@ export default function PublicCard({ previewData }) {
   const onClickCapture = (e) => trackClick(e, data);
 
   useEffect(() => {
-    if (previewData) {
-      setData({ ...previewData, _preview: true });
-    } else {
+    if (!previewData) {
       const fetchData = async () => {
         try {
           // In preview mode we don't fetch. In public view we fetch by slug.
@@ -81,8 +82,10 @@ export default function PublicCard({ previewData }) {
           if (response.data?.slug && response.data.slug !== slug) {
             window.history.replaceState(window.history.state, '', `/${response.data.slug}${window.location.search}`);
           }
-          setData(response.data);
+          setLoaded(response.data);
+          setProfileMeta(response.data);
         } catch (error) {
+          setRouteMeta(`/${slug}`); // fora do ar ou inexistente: não vai ao Google
           // Cardápio/vitrine com assinatura não paga: fora do ar.
           if (error.response?.status === 403 && error.response.data?.unavailable) setUnavailable(true);
           else console.error("Error fetching data", error);
@@ -143,8 +146,7 @@ export default function PublicCard({ previewData }) {
         url: window.location.href
       });
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copiado para a área de transferência!');
+      copyText(window.location.href);
     }
   };
 
@@ -161,7 +163,7 @@ export default function PublicCard({ previewData }) {
         {/* Header */}
         <div className="flex justify-end w-full mb-6 relative z-10">
           <button
-            data-track="share" onClick={handleShare}
+            aria-label="Compartilhar" data-track="share" onClick={handleShare}
             className="p-2 rounded-full bg-black/10 backdrop-blur-sm hover:bg-black/20 transition-all"
             style={textStyle}
           >
@@ -273,7 +275,7 @@ export default function PublicCard({ previewData }) {
         
         {/* Footer */}
         <div className="mt-12 opacity-60 text-sm font-medium" style={textStyle}>
-          Criado com Adapter Cards · <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Privacidade</a>
+          Criado com <a href="/" className="underline">Adapter Cards</a> · <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Privacidade</a>
         </div>
       </div>
     </div>

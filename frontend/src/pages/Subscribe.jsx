@@ -164,7 +164,7 @@ export default function Subscribe() {
               </button>
             </>
           )}
-          {step === 'login' && <Link to="/" className="block w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">Entrar</Link>}
+          {step === 'login' && <Link to="/login" className="block w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">Entrar</Link>}
         </div>
       </div>
     );
@@ -216,19 +216,19 @@ export default function Subscribe() {
           <section className="space-y-3">
             <h2 className="font-semibold text-gray-800">Seu estabelecimento</h2>
             <div>
-              <label className={label}>Nome do estabelecimento</label>
-              <input className={input} value={f.name} onChange={set('name')} required maxLength={80} placeholder="Ex: Lanchonete do João" />
+              <label htmlFor="subscribe-1" className={label}>Nome do estabelecimento</label>
+              <input id="subscribe-1" className={input} value={f.name} onChange={set('name')} required maxLength={80} placeholder="Ex: Lanchonete do João" />
             </div>
             <div>
-              <label className={label}>Seu link</label>
+              <label htmlFor="subscribe-2" className={label}>Seu link</label>
               <div className="flex items-center border border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
                 <span className="px-3 py-2.5 bg-gray-50 text-gray-500 text-sm border-r whitespace-nowrap">{window.location.host}/</span>
-                <input className="w-full px-3 py-2.5 outline-none" value={f.slug} onChange={set('slug')} required minLength={3} placeholder="lanchonete-do-joao" />
+                <input id="subscribe-2" className="w-full px-3 py-2.5 outline-none" value={f.slug} onChange={set('slug')} required minLength={3} placeholder="lanchonete-do-joao" />
               </div>
             </div>
             <div>
-              <label className={label}>WhatsApp (recebe os pedidos)</label>
-              <input className={input} value={f.phone} onChange={set('phone')} required inputMode="tel" placeholder="(21) 99999-9999" />
+              <label htmlFor="subscribe-3" className={label}>WhatsApp (recebe os pedidos)</label>
+              <input id="subscribe-3" className={input} value={f.phone} onChange={set('phone')} required inputMode="tel" placeholder="(21) 99999-9999" />
             </div>
           </section>
 
@@ -236,12 +236,12 @@ export default function Subscribe() {
             <h2 className="font-semibold text-gray-800">Acesso ao painel</h2>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label className={label}>E-mail</label>
-                <input type="email" className={input} value={f.email} onChange={set('email')} required placeholder="voce@email.com" />
+                <label htmlFor="subscribe-4" className={label}>E-mail</label>
+                <input id="subscribe-4" type="email" className={input} value={f.email} onChange={set('email')} required placeholder="voce@email.com" />
               </div>
               <div>
-                <label className={label}>Senha</label>
-                <input type="password" className={input} value={f.password} onChange={set('password')} required minLength={8} placeholder="Mínimo 8 caracteres" />
+                <label htmlFor="subscribe-5" className={label}>Senha</label>
+                <input id="subscribe-5" type="password" className={input} value={f.password} onChange={set('password')} required minLength={8} placeholder="Mínimo 8 caracteres" />
               </div>
             </div>
           </section>
@@ -250,36 +250,36 @@ export default function Subscribe() {
             <h2 className="font-semibold text-gray-800 flex items-center gap-2"><Truck className="w-4 h-4" /> Endereço para envio da tag</h2>
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-1">
-                <label className={label}>CEP</label>
-                <input className={input} value={addr.postalCode} onChange={setA('postalCode')} required inputMode="numeric" placeholder="00000-000" />
+                <label htmlFor="subscribe-6" className={label}>CEP</label>
+                <input id="subscribe-6" className={input} value={addr.postalCode} onChange={setA('postalCode')} required inputMode="numeric" placeholder="00000-000" />
               </div>
               <div className="col-span-2">
-                <label className={label}>Rua</label>
-                <input className={input} value={addr.street} onChange={setA('street')} required maxLength={120} />
+                <label htmlFor="subscribe-7" className={label}>Rua</label>
+                <input id="subscribe-7" className={input} value={addr.street} onChange={setA('street')} required maxLength={120} />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className={label}>Número</label>
-                <input className={input} value={addr.number} onChange={setA('number')} required maxLength={20} />
+                <label htmlFor="subscribe-8" className={label}>Número</label>
+                <input id="subscribe-8" className={input} value={addr.number} onChange={setA('number')} required maxLength={20} />
               </div>
               <div className="col-span-2">
-                <label className={label}>Complemento</label>
-                <input className={input} value={addr.complement} onChange={setA('complement')} maxLength={80} placeholder="Opcional" />
+                <label htmlFor="subscribe-9" className={label}>Complemento</label>
+                <input id="subscribe-9" className={input} value={addr.complement} onChange={setA('complement')} maxLength={80} placeholder="Opcional" />
               </div>
             </div>
             <div className="grid grid-cols-6 gap-3">
               <div className="col-span-6 sm:col-span-2">
-                <label className={label}>Bairro</label>
-                <input className={input} value={addr.district} onChange={setA('district')} required maxLength={80} />
+                <label htmlFor="subscribe-10" className={label}>Bairro</label>
+                <input id="subscribe-10" className={input} value={addr.district} onChange={setA('district')} required maxLength={80} />
               </div>
               <div className="col-span-4 sm:col-span-3">
-                <label className={label}>Cidade</label>
-                <input className={input} value={addr.city} onChange={setA('city')} required maxLength={80} />
+                <label htmlFor="subscribe-11" className={label}>Cidade</label>
+                <input id="subscribe-11" className={input} value={addr.city} onChange={setA('city')} required maxLength={80} />
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <label className={label}>UF</label>
-                <input className={input} value={addr.state} onChange={setA('state')} required maxLength={2} placeholder="RJ" />
+                <label htmlFor="subscribe-12" className={label}>UF</label>
+                <input id="subscribe-12" className={input} value={addr.state} onChange={setA('state')} required maxLength={2} placeholder="RJ" />
               </div>
             </div>
           </section>
@@ -295,7 +295,7 @@ export default function Subscribe() {
           <p className="text-xs text-gray-500 text-center">Pix ou cartão, sem sair do site. Sem fidelidade.</p>
         </form>
 
-        <p className="mt-6 text-center text-sm text-gray-600">Já tem conta? <Link to="/" className="text-blue-600 hover:underline">Entrar</Link></p>
+        <p className="mt-6 text-center text-sm text-gray-600">Já tem conta? <Link to="/login" className="text-blue-600 hover:underline">Entrar</Link></p>
       </div>
     </div>
   );

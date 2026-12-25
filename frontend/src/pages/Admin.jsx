@@ -25,6 +25,7 @@ import TablesTab from '../components/admin/TablesTab';
 import CustomersTab from '../components/admin/CustomersTab';
 import AccountTab from '../components/admin/AccountTab';
 import ProfileChecklist from '../components/admin/ProfileChecklist';
+import { askConfirm, copyText, toast, toastError } from '../services/feedback';
 
 const TABS_BY_TYPE = {
   business: ['basic', 'stats', 'links', 'review', 'theme', 'account'],
@@ -97,14 +98,14 @@ export default function Admin() {
         console.error('Error fetching data', error);
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        navigate('/');
+        navigate('/login');
       } finally {
         setLoading(false);
       }
     };
 
     if (!localStorage.getItem('token')) {
-      navigate('/');
+      navigate('/login');
     } else {
       fetchUserData();
     }
@@ -122,13 +123,13 @@ export default function Admin() {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       if (fieldName === 'avatar') {
-        setData({ ...data, avatar: res.data.url });
+        setData(prev => ({ ...prev, avatar: res.data.url }));
       } else if (fieldName === 'backgroundImage') {
-        setData({ ...data, theme: { ...data.theme, backgroundImage: res.data.url } });
+        setData(prev => ({ ...prev, theme: { ...prev.theme, backgroundImage: res.data.url } }));
       }
     } catch (error) {
       console.error('Error uploading image:', error);
-      alert('Erro ao fazer upload da imagem.');
+      toastError(error.response?.data?.message || 'Não foi possível enviar a imagem. Tente de novo.');
     }
   };
 
@@ -143,14 +144,14 @@ export default function Admin() {
         : data;
       await api.put(`/users/${data.id}`, payload);
       setSavedJson(snapshot);
-      alert('Alterações salvas com sucesso!');
+      toast('Alterações salvas.');
 
       const localUser = JSON.parse(localStorage.getItem('user') || '{}');
       localUser.slug = data.slug;
       localStorage.setItem('user', JSON.stringify(localUser));
     } catch (error) {
       console.error('Error saving data:', error);
-      alert(error.response?.data?.message || 'Erro ao salvar as alterações.');
+      toastError(error.response?.data?.message || 'Não foi possível salvar. Confira a internet e tente de novo.');
     } finally {
       setSaving(false);
     }
@@ -185,11 +186,11 @@ export default function Admin() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const handleLogout = () => {
-    if (dirty && !confirm('Você tem alterações não salvas. Sair mesmo assim?')) return;
+  const handleLogout = async () => {
+    if (dirty && !await askConfirm({ title: 'Sair sem salvar?', text: 'As alterações que você fez serão perdidas.', confirm: 'Sair sem salvar', danger: true })) return;
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    navigate('/');
+    navigate('/login');
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">Carregando painel...</div>;
@@ -215,16 +216,16 @@ export default function Admin() {
             </a>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setShowPreviewModal(true)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg flex items-center transition-colors">
-              <Eye className="w-5 h-5 mr-1" /> <span className="hidden sm:inline">Preview</span>
+            <button aria-label="Ver como ficou" onClick={() => setShowPreviewModal(true)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg flex items-center transition-colors">
+              <Eye className="w-5 h-5 mr-1" /> <span className="hidden sm:inline">Prévia</span>
             </button>
-            <button onClick={() => setShowNfc(true)} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg flex items-center transition-colors" title="Gravar tag NFC">
+            <button aria-label="Gravar tag NFC" onClick={() => setShowNfc(true)} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg flex items-center transition-colors" title="Gravar tag NFC">
               <Nfc className="w-5 h-5 mr-1" /> <span className="hidden sm:inline">Gravar tag</span>
             </button>
-            <button onClick={() => setShowShareModal(true)} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg flex items-center transition-colors">
+            <button aria-label="Compartilhar" onClick={() => setShowShareModal(true)} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg flex items-center transition-colors">
               <Share2 className="w-5 h-5 mr-1" /> <span className="hidden sm:inline">Compartilhar</span>
             </button>
-            <button onClick={handleLogout} className="p-2 text-red-500 hover:bg-red-50 rounded-lg flex items-center transition-colors">
+            <button aria-label="Sair do painel" onClick={handleLogout} className="p-2 text-red-500 hover:bg-red-50 rounded-lg flex items-center transition-colors">
               <LogOut className="w-5 h-5" />
             </button>
             <button
@@ -278,7 +279,7 @@ export default function Admin() {
           {tabs.map(tab => (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => setActiveTab(tab)} aria-current={activeTab === tab ? 'page' : undefined}
               className={`pb-3 font-medium text-sm whitespace-nowrap transition-all border-b-2 ${activeTab === tab ? (tab === 'lost' ? 'border-red-600 text-red-600' : 'border-blue-600 text-blue-600') : 'border-transparent text-gray-500 hover:text-gray-700'}`}
             >
               {TAB_LABEL[tab]}
@@ -299,14 +300,14 @@ export default function Admin() {
 
       {/* Preview Modal */}
       {showPreviewModal && (
-        <div className="fixed inset-0 bg-gray-900 z-50 flex flex-col">
+        <div role="dialog" aria-modal="true" aria-label="Prévia do perfil" className="fixed inset-0 bg-gray-900 z-50 flex flex-col">
           <div className="flex justify-between items-center px-4 py-3 bg-gray-800 text-white shadow-lg">
             <div className="flex items-center gap-2">
               <Eye className="w-5 h-5" />
-              <span className="font-medium">Preview do Cartão</span>
+              <span className="font-medium">Prévia do perfil</span>
             </div>
             <button
-              onClick={() => setShowPreviewModal(false)}
+              onClick={() => setShowPreviewModal(false)} aria-label="Voltar a editar"
               className="p-2 hover:bg-gray-700 rounded-lg transition-colors flex items-center gap-1"
             >
               <X className="w-5 h-5" />
@@ -330,10 +331,10 @@ export default function Admin() {
       {/* Share Modal */}
       {showShareModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Compartilhar" className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
             <h3 className="text-lg font-bold mb-4 flex justify-between items-center">
               Compartilhar Cartão
-              <button onClick={() => setShowShareModal(false)} className="text-gray-400 hover:text-gray-600">X</button>
+              <button aria-label="Fechar" onClick={() => setShowShareModal(false)} className="p-1 text-gray-500 hover:text-gray-700"><X className="w-5 h-5" /></button>
             </h3>
             <div className="flex justify-center mb-2 p-4 bg-gray-50 rounded-xl border">
               <QRCode value={permanentUrl} size={180} />
@@ -346,7 +347,7 @@ export default function Admin() {
                 <ExternalLink className="w-4 h-4 mr-2" /> Abrir Link
               </a>
               <button
-                onClick={() => { navigator.clipboard.writeText(publicUrl); alert('Link copiado!'); }}
+                onClick={() => copyText(publicUrl)}
                 className="w-full flex items-center justify-center p-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
               >
                 <Copy className="w-4 h-4 mr-2" /> Copiar link para compartilhar

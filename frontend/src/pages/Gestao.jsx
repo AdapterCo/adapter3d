@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LayoutDashboard, Users, Truck, Tags, LogOut, RefreshCw, Copy, Download, Search } from 'lucide-react';
 import api from '../services/api';
+import { askConfirm, askText } from '../services/feedback';
 
 // Painel do administrador (dono do sistema). Autenticação pela ADMIN_KEY do
 // servidor, guardada só nesta aba do navegador (sessionStorage).
@@ -37,7 +38,7 @@ function LoginBox({ onLogin }) {
       <form onSubmit={(e) => { e.preventDefault(); onLogin(value.trim()); }} className="bg-white rounded-2xl shadow p-8 w-full max-w-sm space-y-4">
         <img src="/logo.png" alt="" className="h-12 mx-auto" />
         <h1 className="text-lg font-bold text-center">Gestão</h1>
-        <input type="password" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Chave de administrador (ADMIN_KEY)"
+        <input aria-label="Chave de administrador (ADMIN_KEY)" type="password" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Chave de administrador (ADMIN_KEY)"
           className="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" autoFocus />
         <button className="w-full py-3 bg-gray-900 text-white rounded-lg font-semibold">Entrar</button>
       </form>
@@ -101,7 +102,7 @@ function Subscribers({ call }) {
   const saveDate = async (u) => {
     const date = dates[u.id];
     if (!date) return;
-    if (!window.confirm(`Definir ${u.name} como ativo até ${date.split('-').reverse().join('/')}? (não altera a cobrança no Mercado Pago)`)) return;
+    if (!await askConfirm({ title: `Deixar ${u.name} no ar até ${date.split('-').reverse().join('/')}?`, text: 'A cobrança no Mercado Pago não muda.', confirm: 'Definir data' })) return;
     try {
       const res = await call('post', `/admin/users/${encodeURIComponent(u.id)}/active-until`, { date });
       setUsers(list => list.map(x => (x.id === u.id ? res.user : x)));
@@ -111,9 +112,9 @@ function Subscribers({ call }) {
 
   const toggleBlock = async (u) => {
     const blocked = !u.blockedAt;
-    if (!window.confirm(blocked
-      ? `Bloquear ${u.name}? O perfil sai do ar, o lojista perde o acesso ao painel e a renovação no cartão é cancelada.`
-      : `Desbloquear ${u.name}? A renovação no cartão não volta sozinha: o lojista precisa cadastrar o cartão de novo.`)) return;
+    if (!await askConfirm(blocked
+      ? { title: `Bloquear ${u.name}?`, text: 'O perfil sai do ar, o lojista perde o acesso ao painel e a renovação no cartão é cancelada.', confirm: 'Bloquear', danger: true }
+      : { title: `Desbloquear ${u.name}?`, text: 'A renovação no cartão não volta sozinha: o lojista precisa cadastrar o cartão de novo.', confirm: 'Desbloquear' })) return;
     try {
       const res = await call('post', `/admin/users/${encodeURIComponent(u.id)}/block`, { blocked });
       setUsers(list => list.map(x => (x.id === u.id ? res.user : x)));
@@ -122,7 +123,11 @@ function Subscribers({ call }) {
   };
 
   const remove = async (u) => {
-    const typed = window.prompt(`Excluir ${u.name} para sempre? Apaga o perfil, as fotos, os clientes e as estatísticas, e cancela a renovação no cartão. Não devolve pagamentos.\n\nPara confirmar, digite o link da conta: ${u.slug}`);
+    const typed = await askText({
+      title: `Excluir ${u.name} para sempre?`,
+      text: 'Apaga o perfil, as fotos, os clientes e as estatísticas, e cancela a renovação no cartão. Não devolve pagamentos.',
+      label: `Para confirmar, digite o link da conta: ${u.slug}`, confirm: 'Excluir conta', danger: true
+    });
     if (typed === null) return;
     const url = `/admin/users/${encodeURIComponent(u.id)}`;
     const done = () => { setUsers(list => list.filter(x => x.id !== u.id)); setMsg(`Conta excluída: ${u.name}`); };
@@ -130,7 +135,11 @@ function Subscribers({ call }) {
       await call('delete', url, { confirm: typed.trim() });
       done();
     } catch (e) {
-      if (e.code !== 'subscription_not_canceled' || !window.confirm(`${e.message}\n\nExcluir mesmo assim? Você precisa cancelar essa assinatura no Mercado Pago, senão o cliente continua sendo cobrado.`)) return setMsg(e.message);
+      if (e.code !== 'subscription_not_canceled' || !await askConfirm({
+        title: 'Excluir mesmo assim?',
+        text: `${e.message}\n\nVocê precisa cancelar essa assinatura no Mercado Pago, senão o cliente continua sendo cobrado.`,
+        confirm: 'Excluir mesmo assim', danger: true
+      })) return setMsg(e.message);
       try { await call('delete', url, { confirm: typed.trim(), force: true }); done(); } catch (err) { setMsg(err.message); }
     }
   };
@@ -140,10 +149,10 @@ function Subscribers({ call }) {
       <div className="flex flex-wrap gap-2 items-center">
         <div className="relative">
           <Search className="w-4 h-4 text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} placeholder="Nome, link, e-mail"
+          <input aria-label="Nome, link, e-mail" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} placeholder="Nome, link, e-mail"
             className="pl-8 pr-3 py-2 border rounded-lg text-sm" />
         </div>
-        <select value={type} onChange={(e) => setType(e.target.value)} className="px-3 py-2 border rounded-lg text-sm">
+        <select aria-label="Tipo de conta" value={type} onChange={(e) => setType(e.target.value)} className="px-3 py-2 border rounded-lg text-sm">
           <option value="paid">Cardápio + Vitrine</option>
           <option value="all">Todos</option>
           {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -172,13 +181,13 @@ function Subscribers({ call }) {
                   {u.subscription.tier && <p className="text-xs text-gray-600">plano até {u.subscription.tier} produtos</p>}
                   {u.subscription.canceled && u.subscription.state === 'active' && <p className="text-xs text-gray-500">renovação cancelada</p>}
                   {u.subscription.refundedAt && <p className="text-xs font-medium text-red-700">Estorno/contestação em {fmtDate(u.subscription.refundedAt)}</p>}
-                  {u.subscription.customerId && <p className="text-[11px] text-gray-400 break-all">{u.subscription.customerId}</p>}
+                  {u.subscription.customerId && <p className="text-[11px] text-gray-600 break-all">{u.subscription.customerId}</p>}
                 </td>
                 <td className="p-3 whitespace-nowrap">{fmtDate(u.subscription.activeUntil)}</td>
                 <td className="p-3">
                   {(u.profileType === 'menu' || u.profileType === 'storefront') && (
                     <div className="flex gap-1">
-                      <input type="date" value={dates[u.id] || ''} onChange={(e) => setDates(d => ({ ...d, [u.id]: e.target.value }))} className="px-2 py-1 border rounded text-xs" />
+                      <input type="date" aria-label={`Ativo até: ${u.name}`} value={dates[u.id] || ''} onChange={(e) => setDates(d => ({ ...d, [u.id]: e.target.value }))} className="px-2 py-1 border rounded text-xs" />
                       <button onClick={() => saveDate(u)} className="px-2 py-1 bg-gray-900 text-white rounded text-xs">Salvar</button>
                     </div>
                   )}
@@ -256,7 +265,7 @@ function Shipments({ call }) {
               </div>
               {status === 'pending' ? (
                 <div className="flex flex-wrap gap-2 items-center">
-                  <input list={`tags-${u.id}`} value={tagInput[u.id] || ''} onChange={(e) => setTagInput(s => ({ ...s, [u.id]: e.target.value }))}
+                  <input aria-label="Código da tag" list={`tags-${u.id}`} value={tagInput[u.id] || ''} onChange={(e) => setTagInput(s => ({ ...s, [u.id]: e.target.value }))}
                     placeholder="Código da tag" className="px-3 py-2 border rounded-lg text-sm" />
                   <datalist id={`tags-${u.id}`}>{freeOfType.map(t => <option key={t.id} value={t.id} />)}</datalist>
                   <button onClick={() => link(u)} className="px-3 py-2 bg-green-600 text-white rounded-lg text-sm">Vincular e marcar enviada</button>

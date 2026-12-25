@@ -1,36 +1,53 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import Login from './pages/Login';
-import Admin from './pages/Admin';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, matchPath, useLocation } from 'react-router-dom';
+import FeedbackHost from './components/FeedbackHost';
+import ErrorBoundary from './components/ErrorBoundary';
 import PublicCard from './pages/PublicCard';
-import Register from './pages/Register';
 import TagRedirect from './pages/TagRedirect';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import ConfirmEmail from './pages/ConfirmEmail';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import Subscribe from './pages/Subscribe';
-import Gestao from './pages/Gestao';
+import { setRouteMeta } from './services/pageMeta';
 
-function App() {
-  return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/tag/:id" element={<TagRedirect />} />
-        <Route path="/esqueci-senha" element={<ForgotPassword />} />
-        <Route path="/redefinir-senha" element={<ResetPassword />} />
-        <Route path="/confirmar-email" element={<ConfirmEmail />} />
-        <Route path="/termos" element={<Terms />} />
-        <Route path="/privacidade" element={<Privacy />} />
-        <Route path="/assinar" element={<Subscribe />} />
-        <Route path="/gestao" element={<Gestao />} />
-        <Route path="/:slug" element={<PublicCard />} />
-      </Routes>
-    </Router>
-  );
+// O perfil público é o que mais abre, quase sempre no 4G: só ele vai no
+// arquivo principal. As outras páginas baixam quando são abertas.
+const PAGES = {
+  '/': lazy(() => import('./pages/Landing')),
+  '/login': lazy(() => import('./pages/Login')),
+  '/register': lazy(() => import('./pages/Register')),
+  '/admin': lazy(() => import('./pages/Admin')),
+  '/esqueci-senha': lazy(() => import('./pages/ForgotPassword')),
+  '/redefinir-senha': lazy(() => import('./pages/ResetPassword')),
+  '/confirmar-email': lazy(() => import('./pages/ConfirmEmail')),
+  '/termos': lazy(() => import('./pages/Terms')),
+  '/privacidade': lazy(() => import('./pages/Privacy')),
+  '/assinar': lazy(() => import('./pages/Subscribe')),
+  '/gestao': lazy(() => import('./pages/Gestao'))
+};
+
+const Loading = () => <div className="min-h-screen flex items-center justify-center text-gray-600" role="status">Carregando...</div>;
+
+// No perfil (/link), quem define título e descrição é o PublicCard.
+function RouteMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const known = Object.keys(PAGES).some(path => matchPath(path, pathname)) || matchPath('/tag/:id', pathname);
+    if (known) setRouteMeta(pathname);
+  }, [pathname]);
+  return null;
 }
 
-export default App;
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <Router>
+        <RouteMeta />
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            {Object.entries(PAGES).map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
+            <Route path="/tag/:id" element={<TagRedirect />} />
+            <Route path="/:slug" element={<PublicCard />} />
+          </Routes>
+        </Suspense>
+      </Router>
+      <FeedbackHost />
+    </ErrorBoundary>
+  );
+}

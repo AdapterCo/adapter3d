@@ -29,24 +29,24 @@ export default function LinksTab({ data, setData }) {
         <h3 className="font-semibold text-lg border-b pb-2">Contato Rápido</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">WhatsApp (com DDD)</label>
-            <input
+            <label htmlFor="linkstab-1" className="block text-sm font-medium text-gray-700 mb-1">WhatsApp (com DDD)</label>
+            <input id="linkstab-1"
               type="text" name="whatsapp" value={data.whatsapp} onChange={handleChange}
               placeholder="Ex: 11999999999"
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Telefone / Fixo</label>
-            <input
+            <label htmlFor="linkstab-2" className="block text-sm font-medium text-gray-700 mb-1">Telefone / Fixo</label>
+            <input id="linkstab-2"
               type="text" name="phone" value={data.phone} onChange={handleChange}
               placeholder="Ex: 1133334444"
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Chave Pix</label>
-            <input
+            <label htmlFor="linkstab-3" className="block text-sm font-medium text-gray-700 mb-1">Chave Pix</label>
+            <input id="linkstab-3"
               type="text" name="pix" value={data.pix} onChange={handleChange}
               placeholder="Chave Aleatória, CPF, etc"
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
@@ -60,7 +60,7 @@ export default function LinksTab({ data, setData }) {
         {['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin'].map(network => (
           <div key={network}>
             <label className="block text-sm font-medium text-gray-700 mb-1 capitalize">{network}</label>
-            <input
+            <input aria-label={network}
               type="url" name={network} value={data[network]} onChange={handleChange}
               placeholder={`https://${network}.com/...`}
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
@@ -77,13 +77,13 @@ export default function LinksTab({ data, setData }) {
         {data.customLinks.map((link, index) => (
           <div key={index} className="flex gap-2 items-start bg-gray-50 p-3 rounded-lg border">
             <div className="flex-grow space-y-2">
-              <input
+              <input aria-label="Título"
                 type="text" value={link.title}
                 onChange={(e) => handleCustomLinkChange(index, 'title', e.target.value)}
                 placeholder="Título"
                 className="w-full px-3 py-1.5 border rounded text-sm outline-none"
               />
-              <input
+              <input aria-label="URL"
                 type="url" value={link.url}
                 onChange={(e) => handleCustomLinkChange(index, 'url', e.target.value)}
                 placeholder="URL"

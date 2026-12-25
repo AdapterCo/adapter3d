@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import QRCode from 'react-qr-code';
 import { Star, RefreshCw, Printer, Copy, ExternalLink, Trash2, MapPin, Navigation } from 'lucide-react';
 import api from '../../services/api';
+import { askConfirm, copyText, toastError } from '../../services/feedback';
 
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,7 +39,7 @@ export default function ReviewTab({ data, setData }) {
   };
 
   const handleRemove = async () => {
-    if (!window.confirm('Remover o link do Google Maps? Os botões "Avaliar no Google" e "Como chegar" deixam de aparecer.')) return;
+    if (!await askConfirm({ title: 'Remover o link do Google Maps?', text: 'Os botões "Avaliar no Google" e "Como chegar" deixam de aparecer.', confirm: 'Remover', danger: true })) return;
     setLoading(true);
     try {
       const res = await api.delete('/google-review');
@@ -51,10 +52,7 @@ export default function ReviewTab({ data, setData }) {
     }
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(review.reviewUrl);
-    alert('Link de avaliação copiado!');
-  };
+  const handleCopy = () => copyText(review.reviewUrl, 'Link de avaliação copiado.');
 
   // Abre uma página só com o cartaz (nome, estrelas, QR) e chama a impressão.
   const handlePrint = () => {
@@ -62,7 +60,7 @@ export default function ReviewTab({ data, setData }) {
     if (!svg) return;
     const win = window.open('', '_blank', 'width=600,height=800');
     if (!win) {
-      alert('Permita pop-ups deste site para imprimir o QR Code.');
+      toastError('Permita pop-ups deste site no navegador para imprimir o QR Code.');
       return;
     }
     const name = escapeHtml(review.businessName || data.name);
@@ -111,7 +109,7 @@ export default function ReviewTab({ data, setData }) {
         <div className="flex gap-2">
           <div className="relative flex-grow">
             <MapPin className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <input aria-label="Link do Google Maps"
               type="url" value={mapsUrl} onChange={(e) => setMapsUrl(e.target.value)}
               placeholder="https://maps.app.goo.gl/..."
               className="w-full pl-9 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
@@ -152,8 +150,8 @@ export default function ReviewTab({ data, setData }) {
               <p className="text-xs text-amber-700">Não conseguimos achar a localização nesse link. Use o link de compartilhamento do Maps (maps.app.goo.gl) e clique em Atualizar.</p>
             )}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Endereço exibido no perfil</label>
-              <input
+              <label htmlFor="reviewtab-1" className="block text-sm font-medium text-gray-700 mb-1">Endereço exibido no perfil</label>
+              <input id="reviewtab-1"
                 type="text" value={data.address || ''} maxLength={200}
                 onChange={(e) => setData(prev => ({ ...prev, address: e.target.value }))}
                 placeholder="Rua, número - Bairro, Cidade - UF"

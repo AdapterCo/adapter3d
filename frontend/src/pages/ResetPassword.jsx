@@ -24,7 +24,7 @@ export default function ResetPassword() {
     try {
       const res = await api.post('/auth/reset-password', { token, password });
       setDone(res.data.message);
-      setTimeout(() => navigate('/'), 3000);
+      setTimeout(() => navigate('/login'), 3000);
     } catch (err) {
       setError(err.response?.data?.message || 'Não foi possível alterar a senha. Tente novamente.');
     } finally {
@@ -57,12 +57,12 @@ export default function ResetPassword() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="relative">
               <Lock className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={MIN_LENGTH} autoFocus
+              <input aria-label="Nova senha (mín. 8 caracteres)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={MIN_LENGTH} autoFocus
                 placeholder="Nova senha (mín. 8 caracteres)" className={inputClass} />
             </div>
             <div className="relative">
               <Lock className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={MIN_LENGTH}
+              <input aria-label="Repita a nova senha" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={MIN_LENGTH}
                 placeholder="Repita a nova senha" className={inputClass} />
             </div>
             {error && (
@@ -78,7 +78,7 @@ export default function ResetPassword() {
           </form>
         )}
 
-        <Link to="/" className="mt-6 flex items-center justify-center gap-1 text-sm text-blue-600 hover:underline">
+        <Link to="/login" className="mt-6 flex items-center justify-center gap-1 text-sm text-blue-600 hover:underline">
           <ArrowLeft className="w-4 h-4" /> Voltar para o login
         </Link>
       </div>

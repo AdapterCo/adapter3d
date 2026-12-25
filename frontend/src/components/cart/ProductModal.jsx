@@ -25,12 +25,10 @@ export default function ProductModal({ product, data, cart, buttonStyle, accentC
   const [qty, setQty] = useState(1);
   const [chosen, setChosen] = useState([]);
   const [error, setError] = useState('');
-  const [shareMsg, setShareMsg] = useState('');
   const groups = groupsOf(product);
 
-  const share = async () => {
-    const r = await shareProduct({ slug: data.slug, product, storeName: data.name });
-    if (r === 'copied') { setShareMsg('Link copiado!'); setTimeout(() => setShareMsg(''), 2500); }
+  const share = () => {
+    shareProduct({ slug: data.slug, product, storeName: data.name });
   };
   const price = unitPrice(product, chosen);
 
@@ -72,7 +70,7 @@ export default function ProductModal({ product, data, cart, buttonStyle, accentC
         </button>
         {data.slug && !data._preview && (
           <button onClick={share} data-track="share_product" aria-label="Compartilhar produto" className="absolute top-3 left-3 z-10 flex items-center gap-1 px-3 py-2 bg-white/90 rounded-full shadow-md hover:bg-white text-sm font-medium text-gray-800">
-            <Share2 className="w-4 h-4" /> {shareMsg || 'Compartilhar'}
+            <Share2 className="w-4 h-4" /> Compartilhar
           </button>
         )}
 

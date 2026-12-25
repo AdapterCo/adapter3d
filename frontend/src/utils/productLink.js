@@ -1,3 +1,5 @@
+import { copyText } from '../services/feedback';
+
 // Link direto de produto: /<slug>?p=<id>. Abre o perfil com o produto já aberto
 // e, colado no WhatsApp/Instagram, mostra a prévia do produto (rota /api/og).
 
@@ -23,7 +25,7 @@ export async function shareProduct({ slug, product, storeName }) {
   const url = productUrl(slug, product._id);
   const title = storeName ? `${product.name} · ${storeName}` : product.name;
   if (navigator.share) {
-    try { await navigator.share({ title, url }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
+    try { await navigator.share({ title, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(url); return 'copied'; } catch { window.prompt('Copie o link do produto:', url); return 'prompted'; }
+  await copyText(url);
 }

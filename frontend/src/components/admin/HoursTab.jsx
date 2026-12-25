@@ -40,12 +40,12 @@ export default function HoursTab({ data, setData }) {
               </label>
               {d.open ? (
                 <div className="flex items-center gap-2 text-sm">
-                  <input type="time" value={d.start} onChange={(e) => setDay(dayNum, { start: e.target.value })} className="px-2 py-1 border rounded" required />
+                  <input aria-label={`${DAY_NAMES[dayNum]}: abre às`} type="time" value={d.start} onChange={(e) => setDay(dayNum, { start: e.target.value })} className="px-2 py-1 border rounded" required />
                   <span className="text-gray-500">às</span>
-                  <input type="time" value={d.end} onChange={(e) => setDay(dayNum, { end: e.target.value })} className="px-2 py-1 border rounded" required />
+                  <input aria-label={`${DAY_NAMES[dayNum]}: fecha às`} type="time" value={d.end} onChange={(e) => setDay(dayNum, { end: e.target.value })} className="px-2 py-1 border rounded" required />
                 </div>
               ) : (
-                <span className="text-sm text-gray-400">Fechado</span>
+                <span className="text-sm text-gray-600">Fechado</span>
               )}
               <button type="button" onClick={() => copyToAll(dayNum)} className="ml-auto text-xs text-blue-600 inline-flex items-center gap-1 hover:underline" title="Aplicar este horário em todos os dias">
                 <Copy className="w-3 h-3" /> copiar para todos

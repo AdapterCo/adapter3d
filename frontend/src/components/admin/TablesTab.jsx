@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import QRCode from 'react-qr-code';
 import { Utensils, Printer, Nfc, Copy } from 'lucide-react';
 import NfcWriter from './NfcWriter';
+import { toastError } from '../../services/feedback';
 
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -30,7 +31,7 @@ export default function TablesTab({ data, setData }) {
   const printAll = () => {
     const svgs = [...(qrRef.current?.querySelectorAll('svg') || [])].map(svg => svg.outerHTML);
     const win = window.open('', '_blank', 'width=800,height=900');
-    if (!win) { alert('Permita pop-ups deste site para imprimir os QR Codes.'); return; }
+    if (!win) { toastError('Permita pop-ups deste site no navegador para imprimir os QR Codes.'); return; }
     const name = escapeHtml(data.name);
     const cards = svgs.map((svg, i) => `
       <div class="card">

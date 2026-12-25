@@ -30,8 +30,8 @@ export default function LostTab({ data, setData }) {
       </label>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Recompensa (opcional)</label>
-        <input
+        <label htmlFor="losttab-1" className="block text-sm font-medium text-gray-700 mb-1">Recompensa (opcional)</label>
+        <input id="losttab-1"
           type="text" value={petVal('lostMode.reward')}
           onChange={(e) => setPet('lostMode.reward', e.target.value)}
           placeholder="Ex: R$ 500"
@@ -39,8 +39,8 @@ export default function LostTab({ data, setData }) {
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Mensagem pra quem encontrar</label>
-        <textarea
+        <label htmlFor="losttab-2" className="block text-sm font-medium text-gray-700 mb-1">Mensagem pra quem encontrar</label>
+        <textarea id="losttab-2"
           value={petVal('lostMode.message')}
           onChange={(e) => setPet('lostMode.message', e.target.value)} rows={3}
           placeholder="Ex: Estou sumido desde o dia X na região Y. Toma medicação. Por favor entre em contato!"

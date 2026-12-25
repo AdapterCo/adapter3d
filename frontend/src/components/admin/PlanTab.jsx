@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, RefreshCw, Truck, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
 import api from '../../services/api';
 import PaymentPanel from '../billing/PaymentPanel';
+import { askConfirm } from '../../services/feedback';
 
 const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
@@ -55,7 +56,7 @@ export default function PlanTab({ onServerUpdate }) {
   };
 
   const cancel = async () => {
-    if (!window.confirm('Cancelar a renovação automática? Seu perfil sai do ar quando o período pago terminar.')) return;
+    if (!await askConfirm({ title: 'Cancelar a renovação automática?', text: 'Seu perfil sai do ar quando o período pago terminar.', confirm: 'Cancelar renovação', danger: true })) return;
     setBusy(true); setError(''); setMsg('');
     try {
       const res = await api.post('/billing/cancel');
@@ -75,10 +76,14 @@ export default function PlanTab({ onServerUpdate }) {
       setPayTier(opt.tier);
       return;
     }
-    const text = info.hasSubscription
-      ? `Mudar para o plano de até ${opt.tier} produtos por ${brl(opt.price)}/mês? O novo valor vale a partir da próxima cobrança${up ? ' e o limite maior já fica liberado agora' : ''}.`
-      : `Mudar para o plano de até ${opt.tier} produtos (${brl(opt.price)}/mês)?`;
-    if (!window.confirm(text)) return;
+    const ok = await askConfirm({
+      title: `Mudar para o plano de até ${opt.tier} produtos?`,
+      text: info.hasSubscription
+        ? `Passa a custar ${brl(opt.price)}/mês a partir da próxima cobrança${up ? '. O limite maior já fica liberado agora' : ''}.`
+        : `O plano custa ${brl(opt.price)}/mês.`,
+      confirm: 'Mudar de plano'
+    });
+    if (!ok) return;
     setBusy(true); setError(''); setMsg('');
     try {
       const res = await api.post('/billing/plan', { tier: opt.tier });

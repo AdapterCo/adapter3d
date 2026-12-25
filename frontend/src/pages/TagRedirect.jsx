@@ -20,9 +20,8 @@ export default function TagRedirect() {
           setError(true);
         }
       } catch {
-        // If not found, it might be unactivated. Redirect to login to activate.
-        console.log("Tag not active or not found");
-        navigate('/', { state: { tagId: id } }); // Optional: could prefill login tab if we adjust Login.jsx
+        // Tag ainda não ativada: abre o cadastro dela na tela de entrada.
+        navigate('/login', { replace: true, state: { tagId: id } });
       }
     };
     checkTag();

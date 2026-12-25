@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, MessageCircle, Phone, MapPin, Stethoscope, Share2, ChevronDown, ChevronUp, PawPrint } from 'lucide-react';
 import { buildWhatsappLink } from '../components/admin/utils';
+import { copyText } from '../services/feedback';
 
 const SPECIES_LABEL = { dog: 'Cachorro', cat: 'Gato', bird: 'Ave', other: 'Pet' };
 
@@ -33,8 +34,7 @@ export default function PetProfile({ data }) {
     if (navigator.share) {
       navigator.share({ title: `Perfil de ${pet.name || 'pet'}`, url: window.location.href });
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copiado!');
+      copyText(window.location.href);
     }
   };
 
@@ -95,7 +95,7 @@ export default function PetProfile({ data }) {
             <p className="mt-5 text-white/80 text-sm">Tutor: <strong>{owner.name}</strong></p>
           )}
 
-          <button data-track="share" onClick={handleShare} className="mt-6 text-white/80 underline text-sm">
+          <button aria-label="Compartilhar" data-track="share" onClick={handleShare} className="mt-6 text-white/80 underline text-sm">
             Compartilhar este alerta
           </button>
         </div>
@@ -121,7 +121,7 @@ export default function PetProfile({ data }) {
       <div className="max-w-md w-full px-6 py-12 flex flex-col items-center">
 
         <div className="flex justify-end w-full mb-6 relative z-10">
-          <button data-track="share" onClick={handleShare}
+          <button aria-label="Compartilhar" data-track="share" onClick={handleShare}
                   className="p-2 rounded-full bg-black/10 backdrop-blur-sm hover:bg-black/20 transition-all"
                   style={textStyle}>
             <Share2 className="w-5 h-5" />
@@ -207,7 +207,7 @@ export default function PetProfile({ data }) {
         </div>
 
         <div className="mt-12 opacity-60 text-sm font-medium" style={textStyle}>
-          Criado com Adapter Cards · <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Privacidade</a>
+          Criado com <a href="/" className="underline">Adapter Cards</a> · <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Privacidade</a>
         </div>
       </div>
     </div>

@@ -31,7 +31,7 @@ const fmtInt = (n) => Number(n || 0).toLocaleString('pt-BR');
 const fmtDay = (iso) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
 
 function Delta({ now, before }) {
-  if (!before) return <span className="text-xs text-gray-400">sem comparação</span>;
+  if (!before) return <span className="text-xs text-gray-600">sem comparação</span>;
   const pct = Math.round(((now - before) / before) * 100);
   if (pct === 0) return <span className="text-xs text-gray-500">= período anterior</span>;
   const up = pct > 0;
@@ -177,7 +177,7 @@ export default function StatsTab({ data, setData }) {
       <label className="flex items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" className="w-4 h-4" checked={data.emailReports !== false}
           onChange={() => setData(prev => ({ ...prev, emailReports: prev.emailReports === false }))} />
-        Receber o resumo do mês por e-mail (todo dia 1) <span className="text-gray-400">· clique em Salvar para aplicar</span>
+        Receber o resumo do mês por e-mail (todo dia 1) <span className="text-gray-600">· clique em Salvar para aplicar</span>
       </label>
 
       {stats && (

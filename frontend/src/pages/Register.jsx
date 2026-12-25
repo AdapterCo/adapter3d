@@ -6,29 +6,23 @@ import TermsCheckbox from '../components/TermsCheckbox';
 import RegisterPet from './RegisterPet';
 
 export default function Register() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Vem da tela de entrada, com a tag já conferida.
+  const tagId = location.state?.tagId || '';
+  const profileType = location.state?.profileType || 'business';
   const [formData, setFormData] = useState({
-    id: '',
+    id: tagId,
     email: '',
     password: '',
     slug: ''
   });
-  const [profileType, setProfileType] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const navigate = useNavigate();
-  const location = useLocation();
-
   useEffect(() => {
-    // If we came from Login page with a tagId, pre-fill it
-    if (location.state && location.state.tagId) {
-      setFormData(prev => ({ ...prev, id: location.state.tagId }));
-      setProfileType(location.state.profileType || 'business');
-    } else {
-      // If accessed directly without a tag, redirect back to login
-      navigate('/');
-    }
-  }, [location, navigate]);
+    if (!tagId) navigate('/login', { replace: true });
+  }, [tagId, navigate]);
 
   // Pet tags use a dedicated form (name, species, owner contact).
   if (profileType === 'pet' && formData.id) {
@@ -84,7 +78,7 @@ export default function Register() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full relative">
         <button 
-          onClick={() => navigate('/')}
+          aria-label="Voltar" onClick={() => navigate('/login')}
           className="absolute top-6 left-6 text-gray-400 hover:text-gray-600 flex items-center"
         >
           <ArrowLeft className="w-5 h-5 mr-1" />
@@ -108,10 +102,10 @@ export default function Register() {
 
         <form onSubmit={handleRegister} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="register-1" className="block text-sm font-medium text-gray-700 mb-1">
               Email
             </label>
-            <input
+            <input id="register-1"
               type="email"
               name="email"
               value={formData.email}
@@ -123,10 +117,10 @@ export default function Register() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="register-2" className="block text-sm font-medium text-gray-700 mb-1">
               Senha
             </label>
-            <input
+            <input id="register-2"
               type="password"
               name="password"
               value={formData.password}
@@ -146,7 +140,7 @@ export default function Register() {
               <span className="px-3 py-3 text-gray-500 bg-gray-100 text-sm flex-shrink-0 select-none border-r">
                 {window.location.host}/
               </span>
-              <input
+              <input aria-label="Seu link"
                 type="text"
                 name="slug"
                 value={formData.slug}

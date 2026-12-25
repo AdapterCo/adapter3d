@@ -3,6 +3,7 @@ import { Trash2, ArrowUp, ArrowDown, ImageIcon, Eye, EyeOff, Sparkles, Ban, Chev
 import useDragReorder, { moveItem } from '../../hooks/useDragReorder';
 import api from '../../services/api';
 import { centsToInput, inputToCents, newObjectId } from './utils';
+import { askConfirm, toastError } from '../../services/feedback';
 
 // Limite padrão; o real vem do plano (data.productLimit: 30, 50 ou 100).
 const DEFAULT_MAX_PRODUCTS = 30;
@@ -28,10 +29,10 @@ export default function ProductsTab({ data, setData }) {
 
   const drag = useDragReorder((from, to) => setData(prev => ({ ...prev, products: moveItem(prev.products || [], from, to) })));
 
-  const removeProduct = (index) => {
-    if (!confirm('Remover este produto?')) return;
-    const next = products.filter((_, i) => i !== index);
-    setData({ ...data, products: next });
+  const removeProduct = async (index) => {
+    const { _id, name } = products[index];
+    if (!await askConfirm({ title: `Remover ${name || 'este produto'}?`, confirm: 'Remover', danger: true })) return;
+    setData(prev => ({ ...prev, products: prev.products.filter(p => p._id !== _id) }));
   };
 
   const move = (index, dir) => {
@@ -46,16 +47,18 @@ export default function ProductsTab({ data, setData }) {
   const handleImageUpload = async (e, index) => {
     const file = e.target.files[0];
     if (!file) return;
+    const { _id } = products[index];
     const formData = new FormData();
     formData.append('image', file);
     try {
       const res = await api.post('/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      updateProduct(index, 'image', res.data.url);
+      // O envio demora: aplica no produto certo sem desfazer o que foi editado enquanto isso.
+      setData(prev => ({ ...prev, products: prev.products.map(p => (p._id === _id ? { ...p, image: res.data.url } : p)) }));
     } catch (err) {
       console.error('Error uploading product image:', err);
-      alert('Erro ao enviar imagem do produto.');
+      toastError(err.response?.data?.message || 'Não foi possível enviar a foto. Tente de novo.');
     }
   };
 
@@ -104,7 +107,7 @@ export default function ProductsTab({ data, setData }) {
 
               {/* Campos */}
               <div className="flex-grow space-y-2">
-                <input
+                <input aria-label="Nome do produto"
                   type="text" value={p.name}
                   onChange={(e) => updateProduct(index, 'name', e.target.value)}
                   placeholder="Nome do produto"
@@ -114,13 +117,13 @@ export default function ProductsTab({ data, setData }) {
                   <div className="flex rounded-lg border overflow-hidden bg-white focus-within:ring-2 focus-within:ring-blue-500">
                     <span className="px-2 py-2 text-gray-500 bg-gray-100 text-sm select-none border-r">R$</span>
                     <input
-                      type="text" inputMode="numeric"
+                      type="text" inputMode="numeric" aria-label="Preço"
                       value={centsToInput(p.price)}
                       onChange={(e) => updateProduct(index, 'price', inputToCents(e.target.value))}
                       className="w-full px-2 py-2 outline-none text-right"
                     />
                   </div>
-                  <select
+                  <select aria-label="Categoria"
                     value={p.categoryId ? String(p.categoryId) : ''}
                     onChange={(e) => updateProduct(index, 'categoryId', e.target.value || null)}
                     className="w-full px-2 py-2 border rounded-lg bg-white outline-none focus:ring-2 focus:ring-blue-500"
@@ -176,7 +179,7 @@ export default function ProductsTab({ data, setData }) {
                     />
                   </div>
                 </div>
-                <textarea
+                <textarea aria-label="Descrição (opcional): ingredientes, tamanho, detalhes"
                   value={p.description || ''} maxLength={500} rows={2}
                   onChange={(e) => updateProduct(index, 'description', e.target.value)}
                   placeholder="Descrição (opcional): ingredientes, tamanho, detalhes"
@@ -187,21 +190,21 @@ export default function ProductsTab({ data, setData }) {
 
               {/* Ações */}
               <div className="flex flex-col gap-1">
-                <button type="button" {...drag.handleProps(index)} className="p-1 text-gray-400 hover:text-gray-700 select-none">
+                <button type="button" aria-label={`Arrastar ${p.name || ''}`} {...drag.handleProps(index)} className="p-1 text-gray-400 hover:text-gray-700 select-none">
                   <GripVertical className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => move(index, -1)}
+                  aria-label={`Subir ${p.name || ''}`} onClick={() => move(index, -1)}
                   disabled={index === 0}
                   className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
                 ><ArrowUp className="w-4 h-4" /></button>
                 <button
-                  onClick={() => move(index, 1)}
+                  aria-label={`Descer ${p.name || ''}`} onClick={() => move(index, 1)}
                   disabled={index === products.length - 1}
                   className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
                 ><ArrowDown className="w-4 h-4" /></button>
                 <button
-                  onClick={() => removeProduct(index)}
+                  aria-label={`Remover ${p.name || ''}`} onClick={() => removeProduct(index)}
                   className="p-1 text-red-500 hover:bg-red-100 rounded mt-auto"
                 ><Trash2 className="w-4 h-4" /></button>
               </div>
@@ -226,7 +229,7 @@ function OptionGroupsEditor({ groups, onChange }) {
   return (
     <div className="border rounded-lg bg-white">
       <button type="button" onClick={() => setOpen(!open)} className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-700">
-        <span>Variações e adicionais {groups.length > 0 && <span className="text-gray-400 font-normal">({groups.length})</span>}</span>
+        <span>Variações e adicionais {groups.length > 0 && <span className="text-gray-600 font-normal">({groups.length})</span>}</span>
         {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </button>
       {open && (
@@ -235,7 +238,7 @@ function OptionGroupsEditor({ groups, onChange }) {
           {groups.map((g, gi) => (
             <div key={g._id || gi} className="border rounded-lg p-2 space-y-2 bg-gray-50">
               <div className="flex flex-wrap items-center gap-2">
-                <input className={`${input} flex-grow min-w-[8rem]`} value={g.name} maxLength={60} placeholder="Nome do grupo (ex.: Tamanho)" onChange={(e) => setGroup(gi, { name: e.target.value })} />
+                <input aria-label="Nome do grupo (ex.: Tamanho)" className={`${input} flex-grow min-w-[8rem]`} value={g.name} maxLength={60} placeholder="Nome do grupo (ex.: Tamanho)" onChange={(e) => setGroup(gi, { name: e.target.value })} />
                 <label className="text-xs text-gray-600 flex items-center gap-1">
                   <input type="checkbox" checked={Number(g.min) > 0} onChange={(e) => setGroup(gi, { min: e.target.checked ? 1 : 0 })} /> obrigatório
                 </label>
@@ -248,7 +251,7 @@ function OptionGroupsEditor({ groups, onChange }) {
               </div>
               {g.options.map((o, oi) => (
                 <div key={o._id || oi} className="flex items-center gap-2 pl-2">
-                  <input className={`${input} flex-grow min-w-0`} value={o.name} maxLength={60} placeholder="Opção (ex.: Grande)" onChange={(e) => setOption(gi, oi, { name: e.target.value })} />
+                  <input aria-label="Opção (ex.: Grande)" className={`${input} flex-grow min-w-0`} value={o.name} maxLength={60} placeholder="Opção (ex.: Grande)" onChange={(e) => setOption(gi, oi, { name: e.target.value })} />
                   <span className="text-xs text-gray-500 whitespace-nowrap">+ R$</span>
                   <input className={`${input} w-20 text-right`} inputMode="numeric" value={centsToInput(o.price || 0)} onChange={(e) => setOption(gi, oi, { price: inputToCents(e.target.value) })} aria-label="Acréscimo no preço" />
                   <button type="button" onClick={() => setGroup(gi, { options: g.options.filter((_, i) => i !== oi) })} className="p-1 text-gray-400 hover:text-red-500" aria-label="Remover opção"><Trash2 className="w-4 h-4" /></button>
@@ -265,7 +268,7 @@ function OptionGroupsEditor({ groups, onChange }) {
               <button type="button" onClick={() => addGroup('extras')} className="text-xs px-3 py-1.5 rounded-lg border hover:bg-gray-50">+ Adicionais</button>
             </div>
           )}
-          <p className="text-xs text-gray-400">Grupos ou opções sem nome são descartados ao salvar.</p>
+          <p className="text-xs text-gray-600">Grupos ou opções sem nome são descartados ao salvar.</p>
         </div>
       )}
     </div>

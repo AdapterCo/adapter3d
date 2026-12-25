@@ -43,7 +43,7 @@ export default function ForgotPassword() {
             <p className="text-sm text-gray-600">Digite o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.</p>
             <div className="relative">
               <Mail className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <input aria-label="seu@email.com"
                 type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus
                 placeholder="seu@email.com"
                 className="w-full pl-11 pr-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
@@ -57,7 +57,7 @@ export default function ForgotPassword() {
           </form>
         )}
 
-        <Link to="/" className="mt-6 flex items-center justify-center gap-1 text-sm text-blue-600 hover:underline">
+        <Link to="/login" className="mt-6 flex items-center justify-center gap-1 text-sm text-blue-600 hover:underline">
           <ArrowLeft className="w-4 h-4" /> Voltar para o login
         </Link>
       </div>

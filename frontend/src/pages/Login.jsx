@@ -9,7 +9,7 @@ export default function Login() {
 
   // If we arrived from TagRedirect with an unactivated tag, open the "Ativar Tag" tab pre-filled.
   const incomingTagId = location.state?.tagId || '';
-  const [activeTab, setActiveTab] = useState(incomingTagId ? 'tag' : 'login');
+  const [activeTab, setActiveTab] = useState(incomingTagId || location.state?.tab === 'tag' ? 'tag' : 'login');
 
   // Login Form State
   const [email, setEmail] = useState('');
@@ -75,21 +75,22 @@ export default function Login() {
         
         {/* Header */}
         <div className="p-8 pb-6 flex flex-col items-center">
-          <img src="/logo.png" alt="Adapter Cards" className="h-20 w-auto" />
+          <Link to="/" aria-label="Página inicial do Adapter Cards"><img src="/logo.png" alt="Adapter Cards" className="h-20 w-auto" /></Link>
+          <h1 className="sr-only">Entrar no Adapter Cards</h1>
         </div>
 
         {/* Tabs */}
         <div className="flex border-b">
           <button 
             className={`flex-1 py-3 text-sm font-medium flex justify-center items-center transition-colors ${activeTab === 'login' ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:bg-gray-50'}`}
-            onClick={() => { setActiveTab('login'); setError(''); }}
+            aria-pressed={activeTab === 'login'} onClick={() => { setActiveTab('login'); setError(''); }}
           >
             <LogIn className="w-4 h-4 mr-2" />
             Entrar
           </button>
           <button 
             className={`flex-1 py-3 text-sm font-medium flex justify-center items-center transition-colors ${activeTab === 'tag' ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:bg-gray-50'}`}
-            onClick={() => { setActiveTab('tag'); setError(''); }}
+            aria-pressed={activeTab === 'tag'} onClick={() => { setActiveTab('tag'); setError(''); }}
           >
             <Tag className="w-4 h-4 mr-2" />
             Ativar Nova Tag
@@ -98,7 +99,7 @@ export default function Login() {
 
         <div className="p-8 pt-6">
           {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm text-center">
+            <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm text-center">
               {error}
             </div>
           )}
@@ -107,10 +108,10 @@ export default function Login() {
           {activeTab === 'login' && (
             <form onSubmit={handleLogin} className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="login-1" className="block text-sm font-medium text-gray-700 mb-1">
                   Email
                 </label>
-                <input
+                <input id="login-1"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -120,10 +121,10 @@ export default function Login() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="login-2" className="block text-sm font-medium text-gray-700 mb-1">
                   Senha
                 </label>
-                <input
+                <input id="login-2"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -150,10 +151,10 @@ export default function Login() {
           {activeTab === 'tag' && (
             <form onSubmit={handleValidateTag} className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="login-3" className="block text-sm font-medium text-gray-700 mb-1">
                   ID da Tag
                 </label>
-                <input
+                <input id="login-3"
                   type="text"
                   value={tagId}
                   onChange={(e) => setTagId(e.target.value)}
@@ -181,7 +182,7 @@ export default function Login() {
             Tem restaurante ou loja? Assine o cardápio ou a vitrine
           </Link>
         </div>
-        <div className="px-8 pb-6 text-center text-xs text-gray-400 space-x-3">
+        <div className="px-8 pb-6 text-center text-xs text-gray-600 space-x-3">
           <Link to="/termos" className="hover:underline">Termos de Uso</Link>
           <Link to="/privacidade" className="hover:underline">Privacidade</Link>
         </div>

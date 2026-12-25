@@ -53,8 +53,8 @@ export default function ThemeTab({ data, setData, onImageUpload }) {
 
         {data.theme.backgroundType === 'solid' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cor do Fundo</label>
-            <input
+            <label htmlFor="themetab-1" className="block text-sm font-medium text-gray-700 mb-1">Cor do Fundo</label>
+            <input id="themetab-1"
               type="color" name="backgroundColor" value={data.theme.backgroundColor}
               onChange={handleThemeChange}
               className="w-12 h-12 rounded cursor-pointer border-0 p-0"
@@ -64,8 +64,8 @@ export default function ThemeTab({ data, setData, onImageUpload }) {
 
         {data.theme.backgroundType === 'gradient' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Gradiente CSS</label>
-            <input
+            <label htmlFor="themetab-2" className="block text-sm font-medium text-gray-700 mb-1">Gradiente CSS</label>
+            <input id="themetab-2"
               type="text" name="backgroundGradient" value={data.theme.backgroundGradient}
               onChange={handleThemeChange}
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm"
@@ -97,24 +97,24 @@ export default function ThemeTab({ data, setData, onImageUpload }) {
         <h3 className="font-semibold text-lg border-b pb-2">Cores dos Elementos</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cor do Texto</label>
-            <input
+            <label htmlFor="themetab-3" className="block text-sm font-medium text-gray-700 mb-1">Cor do Texto</label>
+            <input id="themetab-3"
               type="color" name="textColor" value={data.theme.textColor}
               onChange={handleThemeChange}
               className="w-12 h-12 rounded cursor-pointer border-0 p-0"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cor de Fundo dos Botões</label>
-            <input
+            <label htmlFor="themetab-4" className="block text-sm font-medium text-gray-700 mb-1">Cor de Fundo dos Botões</label>
+            <input id="themetab-4"
               type="color" name="buttonColor" value={data.theme.buttonColor}
               onChange={handleThemeChange}
               className="w-12 h-12 rounded cursor-pointer border-0 p-0"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cor do Texto dos Botões</label>
-            <input
+            <label htmlFor="themetab-5" className="block text-sm font-medium text-gray-700 mb-1">Cor do Texto dos Botões</label>
+            <input id="themetab-5"
               type="color" name="buttonTextColor" value={data.theme.buttonTextColor}
               onChange={handleThemeChange}
               className="w-12 h-12 rounded cursor-pointer border-0 p-0"

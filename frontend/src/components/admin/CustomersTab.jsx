@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Users, Download, Trash2, MessageCircle, RefreshCw, Search, Gift } from 'lucide-react';
 import api from '../../services/api';
 import { centsToBRL } from './utils';
+import { askConfirm, toast, toastError } from '../../services/feedback';
 
 // "5511987654321" -> "(11) 98765-4321"
 function formatPhone(digits) {
@@ -63,20 +64,20 @@ export default function CustomersTab({ data }) {
     try {
       const res = await api.post(`/customers/${c._id}/confirm`);
       setCustomers(list => list.map(x => (x._id === c._id ? { ...x, ...res.data.customer } : x)));
-      if (res.data.earned) alert(`${res.data.customer.name || formatPhone(c.phone)} completou o cartão fidelidade! Entregue o prêmio e marque "Prêmio entregue".`);
+      if (res.data.earned) toast(`${res.data.customer.name || formatPhone(c.phone)} completou o cartão fidelidade! Entregue o prêmio e marque "Prêmio entregue".`);
     } catch (err) {
-      alert(err.response?.data?.message || 'Erro ao confirmar o pedido.');
+      toastError(err.response?.data?.message || 'Não foi possível confirmar o pedido. Tente de novo.');
       setReload(n => n + 1);
     }
   };
 
   const discardOrders = async (c) => {
-    if (!confirm(`Descartar ${c.pendingOrders.length > 1 ? 'os pedidos' : 'o pedido'} de ${formatPhone(c.phone)}? Use quando não recebeu esse pedido no WhatsApp.`)) return;
+    if (!await askConfirm({ title: `Descartar ${c.pendingOrders.length > 1 ? 'os pedidos' : 'o pedido'} de ${formatPhone(c.phone)}?`, text: 'Use quando não recebeu esse pedido no WhatsApp.', confirm: 'Descartar', danger: true })) return;
     try {
       const res = await api.post(`/customers/${c._id}/discard`);
       setCustomers(list => (res.data.removed ? list.filter(x => x._id !== c._id) : list.map(x => (x._id === c._id ? { ...x, pendingOrders: [] } : x))));
     } catch (err) {
-      alert(err.response?.data?.message || 'Erro ao descartar o pedido.');
+      toastError(err.response?.data?.message || 'Não foi possível descartar o pedido. Tente de novo.');
     }
   };
 
@@ -90,22 +91,22 @@ export default function CustomersTab({ data }) {
   };
 
   const redeem = async (c) => {
-    if (!confirm(`Confirmar que ${c.name || formatPhone(c.phone)} recebeu o prêmio do cartão fidelidade?`)) return;
+    if (!await askConfirm({ title: `${c.name || formatPhone(c.phone)} recebeu o prêmio?`, text: 'O prêmio deixa de aparecer como pendente.', confirm: 'Prêmio entregue' })) return;
     try {
       const res = await api.post(`/customers/${c._id}/redeem`);
       setCustomers(list => list.map(x => (x._id === c._id ? { ...x, ...res.data } : x)));
     } catch (err) {
-      alert(err.response?.data?.message || 'Erro ao registrar o prêmio.');
+      toastError(err.response?.data?.message || 'Não foi possível registrar o prêmio. Tente de novo.');
     }
   };
 
   const remove = async (c) => {
-    if (!confirm(`Remover ${c.name || formatPhone(c.phone)} da lista? Faça isso quando o cliente pedir para sair.`)) return;
+    if (!await askConfirm({ title: `Remover ${c.name || formatPhone(c.phone)} da lista?`, text: 'Faça isso quando o cliente pedir para sair. Os selos dele também são apagados.', confirm: 'Remover', danger: true })) return;
     try {
       await api.delete(`/customers/${c._id}`);
       setCustomers(list => list.filter(x => x._id !== c._id));
     } catch (err) {
-      alert(err.response?.data?.message || 'Erro ao remover cliente.');
+      toastError(err.response?.data?.message || 'Não foi possível remover o cliente. Tente de novo.');
     }
   };
 
@@ -145,7 +146,7 @@ export default function CustomersTab({ data }) {
         <>
           <div className="flex items-center gap-2 border rounded-lg px-3 bg-white focus-within:ring-2 focus-within:ring-blue-500">
             <Search className="w-4 h-4 text-gray-400" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome ou telefone" className="w-full py-2 outline-none text-sm" />
+            <input aria-label="Buscar por nome ou telefone" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome ou telefone" className="w-full py-2 outline-none text-sm" />
           </div>
           <p className="text-xs text-gray-500">{filtered.length} de {customers.length} cliente(s)</p>
           <ul className="divide-y border rounded-lg bg-white">
@@ -183,7 +184,7 @@ export default function CustomersTab({ data }) {
                 )}
                 <div className="text-right text-gray-600">
                   <p>{c.orders} pedido(s) · {centsToBRL(c.totalSpent)}</p>
-                  <p className="text-xs text-gray-400">último em {fmtDate(c.lastOrderAt)}</p>
+                  <p className="text-xs text-gray-600">último em {fmtDate(c.lastOrderAt)}</p>
                 </div>
                 <a href={`https://wa.me/${c.phone}`} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg text-green-700 hover:bg-green-50" aria-label={`Conversar com ${c.name || 'cliente'} no WhatsApp`}>
                   <MessageCircle className="w-4 h-4" />

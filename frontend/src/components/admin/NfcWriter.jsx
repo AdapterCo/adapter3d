@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'react-qr-code';
 import { Nfc, X, CheckCircle2, AlertTriangle, Copy, Smartphone, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
+import { askConfirm, copyText } from '../../services/feedback';
 
 // Web NFC só existe no Chrome para Android (em HTTPS). iPhone não permite que
 // sites gravem NFC: lá orientamos o uso de um app gratuito.
@@ -176,7 +177,7 @@ export default function NfcWriter({ url, onClose }) {
     // Nunca empilhar: se há operação NFC ativa, não inicia outra.
     if (abortRef.current) return;
 
-    if (!window.confirm('ATENÇÃO: o bloqueio é permanente e irreversível. Deseja continuar?')) return;
+    if (!await askConfirm({ title: 'Bloquear esta tag para sempre?', text: 'Depois disso ninguém consegue regravar a tag, nem você.', confirm: 'Bloquear', danger: true })) return;
 
     setError('');
     setNote('');
@@ -252,8 +253,7 @@ export default function NfcWriter({ url, onClose }) {
   };
 
   const copy = () => {
-    navigator.clipboard.writeText(url);
-    alert('Link copiado!');
+    copyText(url);
   };
 
   const techDetails = () => tech && (

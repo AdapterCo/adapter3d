@@ -74,7 +74,7 @@ export default function RegisterPet({ tagId }) {
     <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full relative">
         <button
-          onClick={() => navigate('/')}
+          aria-label="Voltar" onClick={() => navigate('/login')}
           className="absolute top-6 left-6 text-gray-400 hover:text-gray-600 flex items-center"
         >
           <ArrowLeft className="w-5 h-5 mr-1" />
@@ -101,8 +101,8 @@ export default function RegisterPet({ tagId }) {
             <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Sobre o pet</h2>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nome do pet</label>
-              <input
+              <label htmlFor="registerpet-1" className="block text-sm font-medium text-gray-700 mb-1">Nome do pet</label>
+              <input id="registerpet-1"
                 type="text" value={form.pet.name}
                 onChange={(e) => handlePet('name', e.target.value)}
                 placeholder="Ex: Rex"
@@ -113,8 +113,8 @@ export default function RegisterPet({ tagId }) {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Espécie</label>
-                <select
+                <label htmlFor="registerpet-2" className="block text-sm font-medium text-gray-700 mb-1">Espécie</label>
+                <select id="registerpet-2"
                   value={form.pet.species}
                   onChange={(e) => handlePet('species', e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 outline-none bg-white"
@@ -123,8 +123,8 @@ export default function RegisterPet({ tagId }) {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Raça</label>
-                <input
+                <label htmlFor="registerpet-3" className="block text-sm font-medium text-gray-700 mb-1">Raça</label>
+                <input id="registerpet-3"
                   type="text" value={form.pet.breed}
                   onChange={(e) => handlePet('breed', e.target.value)}
                   placeholder="Ex: Bulldog"
@@ -138,8 +138,8 @@ export default function RegisterPet({ tagId }) {
             <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Tutor (contato público)</h2>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Seu nome</label>
-              <input
+              <label htmlFor="registerpet-4" className="block text-sm font-medium text-gray-700 mb-1">Seu nome</label>
+              <input id="registerpet-4"
                 type="text" value={form.pet.owner.name}
                 onChange={(e) => handleOwner('name', e.target.value)}
                 placeholder="Ex: Maria Silva"
@@ -148,8 +148,8 @@ export default function RegisterPet({ tagId }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">WhatsApp (com DDD)</label>
-              <input
+              <label htmlFor="registerpet-5" className="block text-sm font-medium text-gray-700 mb-1">WhatsApp (com DDD)</label>
+              <input id="registerpet-5"
                 type="text" value={form.pet.owner.whatsapp}
                 onChange={(e) => handleOwner('whatsapp', e.target.value)}
                 placeholder="Ex: 11999999999"
@@ -164,8 +164,8 @@ export default function RegisterPet({ tagId }) {
             <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Acesso ao painel</h2>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input
+              <label htmlFor="registerpet-6" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <input id="registerpet-6"
                 type="email" value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="seu@email.com"
@@ -175,8 +175,8 @@ export default function RegisterPet({ tagId }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Senha</label>
-              <input
+              <label htmlFor="registerpet-7" className="block text-sm font-medium text-gray-700 mb-1">Senha</label>
+              <input id="registerpet-7"
                 type="password" value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="••••••••"

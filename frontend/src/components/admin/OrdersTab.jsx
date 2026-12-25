@@ -59,8 +59,8 @@ export default function OrdersTab({ data, setData }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className={s.delivery ? '' : 'opacity-50'}>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Taxa de entrega (R$)</label>
-            <input
+            <label htmlFor="orderstab-1" className="block text-sm font-medium text-gray-700 mb-1">Taxa de entrega (R$)</label>
+            <input id="orderstab-1"
               type="text" inputMode="numeric" disabled={!s.delivery}
               value={centsToInput(s.deliveryFee)}
               onChange={(e) => update({ deliveryFee: inputToCents(e.target.value) })}
@@ -69,8 +69,8 @@ export default function OrdersTab({ data, setData }) {
             <p className="text-xs text-gray-500 mt-1">{(s.deliveryZones || []).length > 0 ? 'Não usada: a taxa vem do bairro.' : '0,00 = entrega grátis.'}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Pedido mínimo (R$)</label>
-            <input
+            <label htmlFor="orderstab-2" className="block text-sm font-medium text-gray-700 mb-1">Pedido mínimo (R$)</label>
+            <input id="orderstab-2"
               type="text" inputMode="numeric"
               value={centsToInput(s.minOrder)}
               onChange={(e) => update({ minOrder: inputToCents(e.target.value) })}
@@ -145,13 +145,13 @@ function CouponsEditor({ coupons, onChange }) {
         </ul>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <input className={`${input} w-32 uppercase`} placeholder="CÓDIGO" value={form.code} maxLength={20} onChange={(e) => setForm(f => ({ ...f, code: e.target.value }))} />
-        <select className={input} value={form.type} onChange={(e) => setForm(f => ({ ...f, type: e.target.value, value: '' }))}>
+        <input aria-label="CÓDIGO" className={`${input} w-32 uppercase`} placeholder="CÓDIGO" value={form.code} maxLength={20} onChange={(e) => setForm(f => ({ ...f, code: e.target.value }))} />
+        <select aria-label="Tipo de desconto" className={input} value={form.type} onChange={(e) => setForm(f => ({ ...f, type: e.target.value, value: '' }))}>
           <option value="percent">% de desconto</option>
           <option value="fixed">R$ de desconto</option>
         </select>
-        <input className={`${input} w-24`} inputMode="numeric" placeholder={form.type === 'percent' ? '10' : '5,00'} value={form.type === 'fixed' && form.value ? centsToInput(inputToCents(form.value)) : form.value} onChange={(e) => setForm(f => ({ ...f, value: e.target.value }))} />
-        <input className={`${input} w-40`} inputMode="numeric" placeholder="Pedido mín. (opcional)" value={form.minOrder ? centsToInput(inputToCents(form.minOrder)) : ''} onChange={(e) => setForm(f => ({ ...f, minOrder: e.target.value }))} />
+        <input aria-label="Valor do desconto" className={`${input} w-24`} inputMode="numeric" placeholder={form.type === 'percent' ? '10' : '5,00'} value={form.type === 'fixed' && form.value ? centsToInput(inputToCents(form.value)) : form.value} onChange={(e) => setForm(f => ({ ...f, value: e.target.value }))} />
+        <input aria-label="Pedido mín. (opcional)" className={`${input} w-40`} inputMode="numeric" placeholder="Pedido mín. (opcional)" value={form.minOrder ? centsToInput(inputToCents(form.minOrder)) : ''} onChange={(e) => setForm(f => ({ ...f, minOrder: e.target.value }))} />
         <button type="button" onClick={add} className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm">Adicionar cupom</button>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -171,7 +171,7 @@ function DeliveryZonesEditor({ zones, freeOver, onZones, onFreeOver }) {
       </div>
       {zones.map((z, i) => (
         <div key={z._id || i} className="flex items-center gap-2">
-          <input className={`${input} flex-grow min-w-0`} value={z.name} maxLength={60} placeholder="Bairro" onChange={(e) => setZone(i, { name: e.target.value })} />
+          <input aria-label="Bairro" className={`${input} flex-grow min-w-0`} value={z.name} maxLength={60} placeholder="Bairro" onChange={(e) => setZone(i, { name: e.target.value })} />
           <span className="text-xs text-gray-500">R$</span>
           <input className={`${input} w-24 text-right`} inputMode="numeric" value={centsToInput(z.fee || 0)} onChange={(e) => setZone(i, { fee: inputToCents(e.target.value) })} aria-label={`Taxa de ${z.name || 'bairro'}`} />
           <button type="button" onClick={() => onZones(zones.filter((_, j) => j !== i))} className="p-1 text-gray-400 hover:text-red-500" aria-label="Remover bairro"><Trash2 className="w-4 h-4" /></button>
@@ -181,8 +181,8 @@ function DeliveryZonesEditor({ zones, freeOver, onZones, onFreeOver }) {
         <button type="button" onClick={() => onZones([...zones, { _id: newObjectId(), name: '', fee: 0 }])} className="text-sm text-blue-600 hover:underline">+ Adicionar bairro</button>
       )}
       <div className="border-t pt-4">
-        <label className="block text-sm font-medium text-gray-700 mb-1">Frete grátis a partir de (R$)</label>
-        <input type="text" inputMode="numeric" className={`${input} w-40`} value={centsToInput(freeOver)} onChange={(e) => onFreeOver(inputToCents(e.target.value))} />
+        <label htmlFor="orderstab-3" className="block text-sm font-medium text-gray-700 mb-1">Frete grátis a partir de (R$)</label>
+        <input id="orderstab-3" type="text" inputMode="numeric" className={`${input} w-40`} value={centsToInput(freeOver)} onChange={(e) => onFreeOver(inputToCents(e.target.value))} />
         <p className="text-xs text-gray-500 mt-1">0,00 = sem frete grátis. O carrinho mostra quanto falta para o cliente ganhar o frete.</p>
       </div>
     </div>

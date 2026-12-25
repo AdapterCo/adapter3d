@@ -9,6 +9,7 @@ import { track } from '../services/track';
 import { readProductParam, setProductParam } from '../utils/productLink';
 import useCart from '../hooks/useCart';
 import OpenStatus from '../components/OpenStatus';
+import { copyText } from '../services/feedback';
 
 export default function MenuProfile({ data }) {
   const { theme } = data;
@@ -66,8 +67,7 @@ export default function MenuProfile({ data }) {
     if (navigator.share) {
       navigator.share({ title: data.name || 'Cardápio', url: window.location.href });
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copiado!');
+      copyText(window.location.href);
     }
   };
 
@@ -77,7 +77,7 @@ export default function MenuProfile({ data }) {
         {/* Header */}
         <div className="flex justify-end mb-4">
           <button
-            data-track="share" onClick={handleShare}
+            aria-label="Compartilhar" data-track="share" onClick={handleShare}
             className="p-2 rounded-full bg-black/10 backdrop-blur-sm hover:bg-black/20 transition-all"
             style={textStyle}
           ><Share2 className="w-5 h-5" /></button>
@@ -157,7 +157,7 @@ export default function MenuProfile({ data }) {
         )}
 
         <div className={`mt-12 text-center opacity-60 text-sm font-medium ${cart.count > 0 ? 'pb-24' : ''}`} style={textStyle}>
-          Criado com Adapter Cards · <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Privacidade</a>
+          Criado com <a href="/" className="underline">Adapter Cards</a> · <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Privacidade</a>
         </div>
       </div>
       {selected && (

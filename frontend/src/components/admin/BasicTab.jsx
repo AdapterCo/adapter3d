@@ -42,7 +42,7 @@ export default function BasicTab({ data, setData, onImageUpload }) {
             <span className="px-3 py-2 text-gray-500 bg-gray-100 text-sm flex-shrink-0 select-none border-r">
               {window.location.host}/
             </span>
-            <input
+            <input aria-label="Seu link"
               type="text" name="slug" value={data.slug} onChange={handleChange}
               className="w-full px-3 py-2 bg-transparent outline-none text-gray-900"
             />
@@ -52,10 +52,10 @@ export default function BasicTab({ data, setData, onImageUpload }) {
 
       {!isPet && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="basictab-1" className="block text-sm font-medium text-gray-700 mb-1">
             {data.profileType === 'menu' || data.profileType === 'storefront' ? 'Nome do Estabelecimento' : 'Nome Completo'}
           </label>
-          <input
+          <input id="basictab-1"
             type="text" name="name" value={data.name} onChange={handleChange}
             className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
           />
