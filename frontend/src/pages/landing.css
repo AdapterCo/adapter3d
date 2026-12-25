@@ -36,7 +36,7 @@
 .lp-buy { display: inline-block; padding: .85rem 1.6rem; border-radius: .5rem; background: var(--buy); color: var(--ink); font-weight: 600; font-size: 1.125rem; }
 .lp-buy:hover { background: #ffd86b; }
 
-/* Topo: os quatro produtos em pé, com o camaleão em cima do escolhido. */
+/* Topo: os quatro produtos em pé, com o escolhido mais alto e de moldura amarela. */
 .lp-hero { background: var(--blue); color: #fff; overflow: hidden; }
 .lp-copy { padding-top: 2.5rem; display: grid; gap: 1.25rem; }
 .lp-hero h1 { font-size: clamp(2.6rem, 5.4vw, 4.25rem); min-height: 4em; }
@@ -50,11 +50,10 @@
 .lp-shelf button:hover .lp-name { border-color: #fff; }
 .lp-shelf [aria-pressed='true'] .lp-name { border-color: var(--buy); box-shadow: inset 0 -2px var(--buy); }
 .lp-shelf button:focus-visible .lp-name { outline: 3px solid #fff; outline-offset: 3px; }
-.lp-phone { display: none; position: relative; grid-row: 3; grid-column: 1 / -1; width: min(100%, 17rem); height: 21rem; margin: 6.75rem auto 0; }
+.lp-phone { display: none; position: relative; grid-row: 3; grid-column: 1 / -1; width: min(100%, 17rem); height: 21rem; margin: 1.75rem auto 0; }
 .lp-shelf [aria-pressed='true'] .lp-phone { display: block; }
 .lp-screen { display: block; height: 100%; border: 8px solid var(--ink); border-bottom: 0; border-radius: 2.1rem 2.1rem 0 0; overflow: hidden; background: var(--ink); }
 .lp-screen img { width: 100%; height: auto; border-radius: 1.6rem 1.6rem 0 0; }
-.lp-chameleon { position: absolute; z-index: 1; right: .75rem; bottom: calc(100% - 1.05rem); width: 7rem; aspect-ratio: 566 / 534; background: #fff; mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
 
 .lp-steps { display: grid; gap: 1.5rem; margin-top: 2.5rem; counter-reset: s; }
 .lp-steps li { counter-increment: s; display: flex; flex-direction: column; padding: 1.75rem 1.75rem 0; border-radius: 1rem; background: var(--ice); overflow: hidden; }
@@ -106,7 +105,7 @@
   .lp-section { padding-block: 6rem; }
   .lp-steps { grid-template-columns: repeat(3, 1fr); }
   .lp-return dl { grid-template-columns: 1fr 1fr; }
-  .lp-shelf { grid-template-columns: repeat(4, 1fr); column-gap: clamp(1.25rem, 3.5vw, 3.5rem); margin-top: 7rem; }
+  .lp-shelf { grid-template-columns: repeat(4, 1fr); column-gap: clamp(1.25rem, 3.5vw, 3.5rem); margin-top: 3.5rem; }
   .lp-shelf button { display: flex; flex-direction: column; transform: translateY(5rem); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
   .lp-shelf button:hover { transform: translateY(4.25rem); }
   .lp-shelf button[aria-pressed='true'] { transform: none; }
@@ -114,8 +113,8 @@
   .lp-name { order: 0; border: 0; padding: 0 0 .7rem .5rem; }
   .lp-shelf [aria-pressed='true'] .lp-name { box-shadow: none; color: var(--buy); }
   .lp-phone { display: block; width: 100%; height: 23rem; margin: 0; }
-  .lp-chameleon { opacity: 0; transition: opacity .25s .1s; width: 6.25rem; bottom: calc(100% - .95rem); }
-  [aria-pressed='true'] .lp-chameleon { opacity: 1; }
+  .lp-screen { transition: border-color .25s; }
+  .lp-shelf [aria-pressed='true'] .lp-screen { border-color: var(--buy); }
   .lp-foot .lp-wrap { grid-template-columns: auto 1fr; align-items: center; gap: 1rem 3rem; }
   .lp-foot nav { justify-content: flex-end; }
   .lp-foot p { grid-column: 1 / -1; }
@@ -131,5 +130,5 @@
   .lp-pair { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lp-shelf button, .lp-chameleon { transition: none; }
+  .lp-shelf button, .lp-screen { transition: none; }
 }

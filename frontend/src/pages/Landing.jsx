@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { COMPANY } from '../legal/company';
-import chameleon from '../assets/landing/chameleon.svg';
 import menuShot from '../assets/landing/menu.webp';
 import storeShot from '../assets/landing/store.webp';
 import cardShot from '../assets/landing/card.webp';
@@ -128,7 +127,6 @@ export default function Landing() {
               <button key={k} type="button" aria-pressed={k === kind} onClick={() => pick(k)}>
                 <span className="lp-name">{p.tab}</span>
                 <span className="lp-phone">
-                  <span className="lp-chameleon" style={{ maskImage: `url("${chameleon}")`, WebkitMaskImage: `url("${chameleon}")` }} />
                   <span className="lp-screen"><img src={p.shot} alt="" width="640" height="1385" /></span>
                 </span>
               </button>
