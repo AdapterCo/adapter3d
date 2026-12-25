@@ -40,6 +40,7 @@ export function QtyControl({ qty, onChange, buttonStyle, size = 'md' }) {
 export default function CartUI({ cart, data, buttonStyle }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [reviewing, setReviewing] = useState(false); // revendo o pedido enviado depois de mexer no carrinho
   const settings = cart.settings;
   const allowPickup = settings.pickup !== false;
   const allowDelivery = settings.delivery !== false;
@@ -177,9 +178,15 @@ export default function CartUI({ cart, data, buttonStyle }) {
       items: cart.lines.map(l => ({ productId: String(l.productId), name: l.optionsText ? `${l.product.name} (${l.optionsText})` : l.product.name, qty: l.qty, price: l.unitPrice }))
     });
     window.open(buildWhatsappLink(data.whatsapp, message), '_blank', 'noopener');
-    setOrder({ ref: orderRef, total, pixPayload });
+    setOrder({ ref: orderRef, total, pixPayload, items: cart.lines.map(l => ({ key: l.key, qty: l.qty })) });
     setSent(true);
+    setReviewing(false);
   };
+
+  // Mexeu no carrinho depois de enviar: volta a mostrar o carrinho, avisando que
+  // parte dele já foi pedida.
+  const cartChanged = sent && JSON.stringify(cart.lines.map(l => [l.key, l.qty])) !== JSON.stringify(order.items.map(i => [i.key, i.qty]));
+  const showSent = sent && (!cartChanged || reviewing);
 
   const copyPix = () => {
     navigator.clipboard.writeText(order.pixPayload);
@@ -187,8 +194,13 @@ export default function CartUI({ cart, data, buttonStyle }) {
     setTimeout(() => setPixCopied(false), 2500);
   };
 
+  // Tira só o que já foi enviado; itens escolhidos depois ficam no carrinho.
   const startNew = () => {
-    cart.clear();
+    const sentQty = new Map(order.items.map(i => [i.key, i.qty]));
+    const hasNew = cart.lines.some(l => l.qty > (sentQty.get(l.key) || 0));
+    if (hasNew) cart.lines.forEach(l => { if (sentQty.has(l.key)) cart.setQty(l.key, l.qty - sentQty.get(l.key)); });
+    else cart.clear();
+    setReviewing(false);
     setCard(null);
     setCouponCode('');
     setCouponInput('');
@@ -196,7 +208,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
     setNotes('');
     setChangeFor('');
     setSent(false);
-    setOpen(false);
+    setOpen(hasNew);
   };
 
   return (
@@ -228,7 +240,7 @@ export default function CartUI({ cart, data, buttonStyle }) {
               <button onClick={() => setOpen(false)} className="p-2 rounded-full hover:bg-gray-100" aria-label="Fechar"><X className="w-5 h-5" /></button>
             </div>
 
-            {sent ? (
+            {showSent ? (
               <div className="p-6 text-center space-y-4">
                 <CheckCircle2 className="w-14 h-14 mx-auto text-green-600" />
                 <h3 className="text-lg font-bold">Pedido {order?.ref ? `#${order.ref} ` : ''}pronto no WhatsApp!</h3>
@@ -292,10 +304,19 @@ export default function CartUI({ cart, data, buttonStyle }) {
                   </div>
                 )}
                 <button onClick={startNew} className="w-full p-3 rounded-xl font-semibold" style={buttonStyle}>Fazer novo pedido</button>
-                <button onClick={() => setSent(false)} className="w-full p-3 rounded-xl font-medium border text-gray-700">Voltar ao carrinho</button>
+                <button onClick={() => (cartChanged ? setReviewing(false) : setSent(false))} className="w-full p-3 rounded-xl font-medium border text-gray-700">Voltar ao carrinho</button>
               </div>
             ) : (
               <div className="p-5 space-y-5">
+                {cartChanged && (
+                  <div className="border rounded-xl p-4 space-y-3 bg-amber-50 border-amber-200 text-sm text-gray-800">
+                    <p>O pedido <strong>#{order.ref}</strong> já foi para o WhatsApp. Para não pedir duas vezes, tire os itens dele daqui.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={startNew} className="px-3 py-2 rounded-lg font-semibold bg-white border border-amber-300">Tirar itens já pedidos</button>
+                      <button type="button" onClick={() => setReviewing(true)} className="px-3 py-2 rounded-lg font-medium underline">Ver pedido enviado</button>
+                    </div>
+                  </div>
+                )}
                 {/* Itens */}
                 {cart.lines.length === 0 ? (
                   <p className="text-center text-gray-500 py-6">Seu carrinho está vazio.</p>

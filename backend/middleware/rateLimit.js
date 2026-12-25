@@ -3,7 +3,11 @@
 // O visitante é identificado por utils/clientKey (Traefik + Cloudflare).
 const clientKey = require('../utils/clientKey');
 
-module.exports = function rateLimit({ windowMs, max, message }) {
+// failuresOnly: só respostas de erro contam. Para rotas que muita gente usa na
+// mesma rede (Wi-Fi da loja): quem acerta não gasta a cota de ninguém, e quem
+// tenta adivinhar códigos continua limitado. A tentativa conta na chegada e é
+// devolvida se der certo, para pedidos simultâneos não escaparem.
+module.exports = function rateLimit({ windowMs, max, message, failuresOnly = false }) {
   const hits = new Map(); // ip -> { count, resetAt }
 
   // Limpeza periódica para o Map não crescer indefinidamente.
@@ -27,6 +31,10 @@ module.exports = function rateLimit({ windowMs, max, message }) {
     if (entry.count > max) {
       res.set('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
       return res.status(429).json({ message });
+    }
+    if (failuresOnly) {
+      const counted = entry;
+      res.on('finish', () => { if (res.statusCode < 400) counted.count -= 1; });
     }
     next();
   };

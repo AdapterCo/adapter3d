@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 
 const linkSchema = new mongoose.Schema({
-  title: String,
-  url: String,
+  title: { type: String, maxlength: 100 },
+  url: { type: String, maxlength: 2000 },
   isActive: { type: Boolean, default: true }
 });
 
@@ -53,35 +53,35 @@ const productSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const petSchema = new mongoose.Schema({
-  name: { type: String, default: '' },
+  name: { type: String, default: '', maxlength: 120 },
   species: { type: String, enum: ['dog', 'cat', 'bird', 'other'], default: 'dog' },
-  breed: { type: String, default: '' },
+  breed: { type: String, default: '', maxlength: 120 },
   birthDate: { type: Date, default: null },
   gender: { type: String, enum: ['male', 'female', ''], default: '' },
-  color: { type: String, default: '' },
+  color: { type: String, default: '', maxlength: 120 },
   weight: { type: Number, default: null },
-  microchip: { type: String, default: '' },
+  microchip: { type: String, default: '', maxlength: 120 },
   neutered: { type: Boolean, default: false },
   allergies: { type: String, default: '', trim: true, maxlength: 1000 },
   medications: { type: String, default: '', trim: true, maxlength: 1000 },
   conditions: { type: String, default: '', trim: true, maxlength: 1000 },
 
   owner: {
-    name: { type: String, default: '' },
-    phone: { type: String, default: '' },
-    whatsapp: { type: String, default: '' }
+    name: { type: String, default: '', maxlength: 120 },
+    phone: { type: String, default: '', maxlength: 120 },
+    whatsapp: { type: String, default: '', maxlength: 120 }
   },
 
   vet: {
-    name: { type: String, default: '' },
-    phone: { type: String, default: '' },
-    address: { type: String, default: '' }
+    name: { type: String, default: '', maxlength: 120 },
+    phone: { type: String, default: '', maxlength: 120 },
+    address: { type: String, default: '', maxlength: 300 }
   },
 
   lostMode: {
     active: { type: Boolean, default: false },
-    reward: { type: String, default: '' },
-    message: { type: String, default: '' }
+    reward: { type: String, default: '', maxlength: 120 },
+    message: { type: String, default: '', maxlength: 1000 }
   }
 }, { _id: false });
 
@@ -131,6 +131,7 @@ const userSchema = new mongoose.Schema({
     }],
     refundedAt: { type: Date, default: null },     // último estorno/contestação
     cardFailedAt: { type: Date, default: null },   // renovação no cartão recusada e ainda não resolvida
+    pausedAt: { type: Date, default: null },       // renovação pausada no Mercado Pago
     rev: { type: Number, default: 0 }              // sobe a cada mudança nos pagamentos (evita gravações simultâneas)
   },
 
@@ -166,23 +167,26 @@ const userSchema = new mongoose.Schema({
   // Which kind of profile this user owns. Locked to the Tag's profileType at registration.
   profileType: { type: String, enum: ['business', 'pet', 'menu', 'storefront'], required: true, default: 'business', index: true },
 
-  name: { type: String, default: 'Nome do Usuário' },
+  name: { type: String, default: 'Nome do Usuário', maxlength: 120 },
   avatar: { type: String, default: '' },
 
   // Social Links
-  instagram: { type: String, default: '' },
-  facebook: { type: String, default: '' },
-  tiktok: { type: String, default: '' },
-  youtube: { type: String, default: '' },
-  linkedin: { type: String, default: '' },
+  instagram: { type: String, default: '', maxlength: 500 },
+  facebook: { type: String, default: '', maxlength: 500 },
+  tiktok: { type: String, default: '', maxlength: 500 },
+  youtube: { type: String, default: '', maxlength: 500 },
+  linkedin: { type: String, default: '', maxlength: 500 },
 
   // Contact
-  whatsapp: { type: String, default: '' },
-  phone: { type: String, default: '' },
-  pix: { type: String, default: '' },
+  whatsapp: { type: String, default: '', maxlength: 40 },
+  phone: { type: String, default: '', maxlength: 40 },
+  pix: { type: String, default: '', maxlength: 200 },
 
   // Custom Links
-  customLinks: [linkSchema],
+  customLinks: {
+    type: [linkSchema],
+    validate: { validator: (a) => a.length <= 50, message: 'Máximo de 50 links personalizados.' }
+  },
 
   // Botão "Avaliar no Google". Preenchido SÓ pela rota /api/google-review, que
   // resolve o link do Maps num link direto de avaliação (search.google.com).
@@ -253,7 +257,10 @@ const userSchema = new mongoose.Schema({
         active: { type: Boolean, default: true }
       }],
       default: [],
-      validate: { validator: (a) => a.length <= 30, message: 'Máximo de 30 cupons.' }
+      validate: [
+        { validator: (a) => a.length <= 30, message: 'Máximo de 30 cupons.' },
+        { validator: (a) => a.every(c => c.type === 'fixed' || !(c.value > 100)), message: 'O desconto do cupom não pode passar de 100%.' }
+      ]
     }
   },
 

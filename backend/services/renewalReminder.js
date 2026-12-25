@@ -28,7 +28,7 @@ function cardStageOf(user, now) {
   const end = graceEnd(user)?.getTime() ?? until;
   const t = now.getTime();
   if (t > end) return t < end + 2 * DAY ? 'card_expired' : null;
-  return t > until || user.subscription.cardFailedAt ? 'card_failed' : null;
+  return t > until || user.subscription.cardFailedAt || user.subscription.pausedAt ? 'card_failed' : null;
 }
 
 const fmtDate = (d) => todayInBrazil(new Date(d)).split('-').reverse().join('/');
@@ -39,9 +39,11 @@ function buildEmail(user, stage) {
   const panel = `${(process.env.APP_URL || '').replace(/\/$/, '')}/admin`;
   if (stage === 'card_failed' || stage === 'card_expired') {
     const end = fmtDate(graceEnd(user) || user.subscription.activeUntil);
-    const [subject, first] = stage === 'card_failed'
+    const [subject, first] = stage === 'card_failed' && user.subscription.pausedAt
+      ? ['A renovação do seu plano está pausada', `A renovação do plano de ${user.name} no cartão está pausada no Mercado Pago, e nenhuma cobrança será feita. Seu perfil continua no ar até ${end}. Para não sair do ar, pague com Pix ou cadastre o cartão de novo antes dessa data.`]
+      : stage === 'card_failed'
       ? ['Não conseguimos renovar seu plano no cartão', `A cobrança de ${price} do plano de ${user.name} não foi aprovada no cartão. Seu perfil continua no ar até ${end}. O Mercado Pago pode tentar cobrar de novo, mas para garantir pague com Pix ou cadastre outro cartão antes dessa data.`]
-      : ['Seu perfil saiu do ar', `A renovação do plano de ${user.name} no cartão não foi aprovada e o perfil está fora do ar. Ele volta assim que o pagamento for confirmado, com tudo o que você já montou.`];
+      : ['Seu perfil saiu do ar', `A renovação do plano de ${user.name} no cartão não foi concluída e o perfil está fora do ar. Ele volta assim que o pagamento for confirmado, com tudo o que você já montou.`];
     return { subject, text: `${first}\n\nPara pagar com Pix ou trocar o cartão, entre no painel, na aba Plano: ${panel}\n\nSe você já resolveu, desconsidere este aviso.` };
   }
   const [subject, first] = {

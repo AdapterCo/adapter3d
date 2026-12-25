@@ -59,7 +59,8 @@ async function creditPayment(user, { paymentId, invoiceId = '', chargeDate, minT
       'subscription.activeUntil': current && fromPayments && current > fromPayments ? current : fromPayments,
       'subscription.status': fresh.subscription.status === 'canceled' ? 'canceled' : 'active',
       'subscription.invoiceUrl': '',
-      'subscription.cardFailedAt': null
+      'subscription.cardFailedAt': null,
+      'subscription.pausedAt': null
     };
     // Plano maior escolhido na assinatura: passa a valer com o pagamento aprovado.
     if (fresh.subscription.pendingTier) {
@@ -110,21 +111,23 @@ async function dropSubscription(user) {
   }
 }
 
-// Mês pago pelo painel (Pix ou cartão).
+// Mês pago pelo painel (Pix ou cartão). A renovação no cartão continua se está
+// em dia, com o plano que ela cobra. Ao aumentar o plano ela é cancelada: seguiria
+// cobrando o valor antigo (quem paga no cartão ganha outra, ver renewCard).
 async function applyRenewal(user, tier, pay) {
   const paymentId = String(pay.id);
   if (plainPayments(user).some(p => p.paymentId === paymentId)) return;
   const state = subscriptionState(user);
-  const keepsCard = state.active && hasLiveSubscription(user) && !state.cardFailed;
+  const upgrade = normalizeTier(tier) > normalizeTier(user.subscription.tier);
+  const keepsCard = !upgrade && state.active && hasLiveSubscription(user) && !state.cardFailed;
   if (!keepsCard) await dropSubscription(user);
   await creditPayment(user, {
     paymentId,
     chargeDate: chargeDateOf(pay),
     set: {
       'subscription.status': 'active',
-      'subscription.tier': normalizeTier(tier),
       'subscription.pendingTier': null,
-      ...(keepsCard ? {} : { 'subscription.subscriptionId': '' })
+      ...(keepsCard ? {} : { 'subscription.tier': normalizeTier(tier), 'subscription.subscriptionId': '' })
     }
   });
 }
@@ -142,14 +145,13 @@ async function startCardRenewal(user, { token, reason, amount, backUrl }) {
     externalReference: user.id,
     startDate: new Date(Math.max(until, Date.now() + 10 * 60 * 1000))
   });
-  await User.updateOne({ _id: user._id }, {
-    $set: {
-      'subscription.subscriptionId': pre.id,
-      'subscription.status': 'active',
-      'subscription.cardFailedAt': null,
-      ...(pre.payer_id ? { 'subscription.customerId': String(pre.payer_id) } : {})
-    }
-  });
+  await changeSubscription(user._id, () => ({
+    'subscription.subscriptionId': pre.id,
+    'subscription.status': 'active',
+    'subscription.cardFailedAt': null,
+    'subscription.pausedAt': null,
+    ...(pre.payer_id ? { 'subscription.customerId': String(pre.payer_id) } : {})
+  }));
 }
 
 module.exports = {

@@ -1,6 +1,7 @@
 const Event = require('../models/Event');
 const { EVENT_TYPES } = require('../models/Event');
 const User = require('../models/User');
+const { findProfileBySlug } = require('../utils/findProfile');
 
 const TZ = 'America/Sao_Paulo';
 const BOT_UA = /bot|crawler|spider|crawling|headless|lighthouse|slurp|preview/i;
@@ -13,7 +14,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 async function profileIdForSlug(slug) {
   const hit = profileCache.get(slug);
   if (hit && hit.exp > Date.now()) return hit.id;
-  const user = await User.findOne({ slug }).select('id').lean();
+  const user = await findProfileBySlug(slug, 'id');
   const id = user ? user.id : null;
   profileCache.set(slug, { id, exp: Date.now() + CACHE_TTL_MS });
   if (profileCache.size > 5000) profileCache.delete(profileCache.keys().next().value);
@@ -38,7 +39,7 @@ exports.track = async (req, res) => {
     }
     if (!body || typeof body !== 'object') return res.status(204).end();
 
-    const slug = str(body.slug, 40).toLowerCase();
+    const slug = str(body.slug, 64);
     const type = body.type;
     if (!slug || !EVENT_TYPES.includes(type)) return res.status(204).end();
 

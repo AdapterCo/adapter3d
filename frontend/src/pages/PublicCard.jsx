@@ -4,6 +4,7 @@ import { track, trackClick } from '../services/track';
 import { Share2, Link as LinkIcon, Phone, MessageCircle } from 'lucide-react';
 import api from '../services/api';
 import { buildWhatsappLink } from '../components/admin/utils';
+import LoadError from '../components/LoadError';
 import PetProfile from './PetProfile';
 import MenuProfile from './MenuProfile';
 import StorefrontProfile from './StorefrontProfile';
@@ -59,6 +60,8 @@ export default function PublicCard({ previewData }) {
   const [loading, setLoading] = useState(!previewData);
   const [copiedPix, setCopiedPix] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const fromTag = useLocation().state?.fromTag === true;
   const visitSent = useRef(false);
 
@@ -85,6 +88,8 @@ export default function PublicCard({ previewData }) {
           setLoaded(response.data);
           setProfileMeta(response.data);
         } catch (error) {
+          const status = error.response?.status;
+          if (status !== 403 && status !== 404) return setFailed(true);
           setRouteMeta(`/${slug}`); // fora do ar ou inexistente: não vai ao Google
           // Cardápio/vitrine com assinatura não paga: fora do ar.
           if (error.response?.status === 403 && error.response.data?.unavailable) setUnavailable(true);
@@ -95,10 +100,14 @@ export default function PublicCard({ previewData }) {
       };
       fetchData();
     }
-  }, [slug, previewData]);
+  }, [slug, previewData, attempt]);
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center">Carregando...</div>;
+  }
+
+  if (failed) {
+    return <LoadError text="Não foi possível abrir este perfil." onRetry={() => { setFailed(false); setLoading(true); setAttempt(n => n + 1); }} />;
   }
 
   if (unavailable) {

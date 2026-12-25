@@ -244,6 +244,15 @@ async function finalizeSignup(pendingId, pay) {
   }
 }
 
+// Pix gerado antes de a conta ser excluída e pago depois: ninguém recebeu nada em
+// troca, então o administrador precisa devolver.
+function warnPaidWithoutAccount(pay, accountId) {
+  const text = `O pagamento ${pay.id}, de R$ ${Number(pay.transaction_amount || 0).toFixed(2).replace('.', ',')}, foi aprovado para uma conta que não existe mais (${accountId}). Devolva o valor pelo Mercado Pago.`;
+  console.error(text);
+  const to = (process.env.ALERT_EMAIL || '').trim();
+  if (to) mailer.sendInBackground({ to, subject: 'Pagamento recebido de uma conta excluída', text }, 'pagamento sem conta');
+}
+
 // Pagamento aprovado (webhook ou consulta da tela). external_reference:
 //   signup:<cadastro>      primeiro mês de uma conta nova
 //   renew:<conta>:<plano>  mês pago pelo painel
@@ -254,7 +263,10 @@ async function settlePayment(pay) {
   if (kind === 'signup' && id) return (await finalizeSignup(id, pay))?.id || null;
   if (kind === 'renew' && id) {
     const user = await User.findOne({ id });
-    if (!user) return null;
+    if (!user) {
+      warnPaidWithoutAccount(pay, id);
+      return null;
+    }
     await applyRenewal(user, tier, pay);
     return user.id;
   }
@@ -401,8 +413,10 @@ async function readRenewal(req) {
   const count = (user.products || []).length;
   if (count > tier) throw fail(400, `Você tem ${count} produtos. Remova ${count - tier} para assinar o plano de até ${tier}.`);
   const state = subscriptionState(user);
-  if (state.active && hasLiveSubscription(user) && !state.cardFailed) throw fail(400, 'Sua assinatura já renova sozinha no cartão.');
-  return { user, tier, amount, state, upgrade: tier > current };
+  const upgrade = tier > current;
+  const renewsOnCard = state.active && hasLiveSubscription(user) && !state.cardFailed;
+  if (renewsOnCard && !upgrade) throw fail(400, 'Sua assinatura já renova sozinha no cartão.');
+  return { user, tier, amount, state, upgrade, renewsOnCard };
 }
 
 const renewalWindowOpen = (state) => !state.active || !state.activeUntil
@@ -412,7 +426,8 @@ exports.renewalWindowOpen = renewalWindowOpen;
 // POST /api/billing/pix { tier? }
 exports.renewPix = async (req, res) => {
   try {
-    const { user, tier, amount, state, upgrade } = await readRenewal(req);
+    const { user, tier, amount, state, upgrade, renewsOnCard } = await readRenewal(req);
+    if (renewsOnCard) throw fail(400, 'Seu plano renova no cartão. Para aumentar, pague com cartão: a renovação passa para o novo valor.');
     if (!upgrade && !renewalWindowOpen(state)) {
       throw fail(400, `Seu mês já está pago. A renovação por Pix abre ${PIX_RENEW_DAYS} dias antes do vencimento.`);
     }

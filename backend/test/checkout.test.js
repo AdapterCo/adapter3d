@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const { start, db, mpx, mails } = require('./support/harness');
 const assert = require('node:assert');
+const { PreApproval } = require('mercadopago');
 const DAY = 864e5;
 let base;
 const call = async (m, p, b, t) => {
@@ -242,6 +243,74 @@ t('Aumentar plano: limite só depois de pagar', async () => {
   await hook(r.b.paymentId);
   assert.equal(U('u').subscription.tier, 50);
   assert.equal((await call('POST', '/billing/plan', { tier: 100 }, k)).s, 400);
+});
+const onCard = async (n) => {
+  const r = await call('POST', '/billing/checkout/card', { ...su(n), card });
+  assert(r.b.autoRenew, JSON.stringify(r.b));
+  return r.b.token;
+};
+const preHook = async (id, status) => {
+  PreApproval.prototype.get = async () => ({ id, status });
+  const r = await fetch(base + `/billing/webhook?data.id=${id}&type=subscription_preapproval`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-request-id': String(Math.random()) },
+    body: '{}'
+  });
+  assert.equal(r.status, 200);
+};
+t('Renova no cartão: aumentar o plano cobra na hora e troca a renovação', async () => {
+  const k = await onCard('w');
+  const old = U('w').subscription.subscriptionId;
+  assert.equal((await call('POST', '/billing/plan', { tier: 100 }, k)).s, 400);
+  assert.equal((await call('POST', '/billing/pix', { tier: 100 }, k)).s, 400);
+  assert.equal(U('w').subscription.tier, 30);
+  const n = mpx.calls.length;
+  const r = await call('POST', '/billing/card', { tier: 100, card }, k);
+  assert.equal(r.b.autoRenew, true, JSON.stringify(r.b));
+  const made = mpx.calls.slice(n);
+  assert.equal(made.find((c) => c.t === 'pay').body.transaction_amount, 59.99);
+  assert.equal(made.find((c) => c.t === 'pre').body.auto_recurring.transaction_amount, 59.99);
+  assert(made.some((c) => c.t === 'upd' && c.a.id === old && c.a.body.status === 'cancelled'));
+  assert.equal(U('w').subscription.tier, 100);
+  assert.notEqual(U('w').subscription.subscriptionId, old);
+  assert(days(U('w')) > 55, 'ganha mais um mês');
+  assert.equal((await call('POST', '/billing/plan', { tier: 30 }, k)).s, 200);
+  assert.equal(U('w').subscription.tier, 30);
+});
+t('Cartão recusado ao aumentar: plano e renovação ficam como estavam', async () => {
+  const k = await onCard('x');
+  const { subscriptionId, activeUntil } = U('x').subscription;
+  mpx.card = 'rejected';
+  const r = await call('POST', '/billing/card', { tier: 50, card }, k);
+  mpx.card = 'approved';
+  assert(r.s >= 400);
+  assert.equal(U('x').subscription.tier, 30);
+  assert.equal(U('x').subscription.subscriptionId, subscriptionId);
+  assert.equal(+U('x').subscription.activeUntil, +activeUntil);
+});
+t('Renovação pausada no Mercado Pago aparece no painel e pode ser refeita', async () => {
+  const k = await onCard('y');
+  const id = U('y').subscription.subscriptionId;
+  await preHook(id, 'paused');
+  let me = (await call('GET', '/billing/me', null, k)).b;
+  assert(me.paused && me.canPay && !me.hasSubscription && me.active);
+  await preHook(id, 'authorized');
+  me = (await call('GET', '/billing/me', null, k)).b;
+  assert(!me.paused && me.hasSubscription);
+  await preHook(id, 'paused');
+  assert.equal((await call('POST', '/billing/card', { card }, k)).b.autoRenew, true);
+  assert.equal(U('y').subscription.pausedAt, null);
+  assert.notEqual(U('y').subscription.subscriptionId, id);
+});
+t('Pix pago depois de excluir a conta avisa o administrador', async () => {
+  const k = await paid('z');
+  const r = await call('POST', '/billing/pix', { tier: 50 }, k);
+  db.User.splice(db.User.indexOf(U('z')), 1);
+  approve(r.b.paymentId);
+  process.env.ALERT_EMAIL = 'admin@ex.com';
+  assert.equal(await hook(r.b.paymentId), 200);
+  delete process.env.ALERT_EMAIL;
+  assert(mails.some((m) => m.to === 'admin@ex.com' && m.text.includes(r.b.paymentId)));
 });
 t('Estorno do Pix tira do ar', async () => {
   const c = await pixSignup('v');

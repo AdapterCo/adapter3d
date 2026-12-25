@@ -47,9 +47,9 @@ if (PROXY_SECRET) {
   app.use((req, res, next) => {
     const got = req.headers['x-adapter-proxy'];
     delete req.headers['x-adapter-proxy'];
-    if (typeof got !== 'string' || !crypto.timingSafeEqual(digest(got), expected)) {
-      delete req.headers['x-forwarded-for'];
-    }
+    // viaTraefik: veio da internet, e não de outro contêiner (ex.: nginx do site).
+    req.viaTraefik = typeof got === 'string' && crypto.timingSafeEqual(digest(got), expected);
+    if (!req.viaTraefik) delete req.headers['x-forwarded-for'];
     next();
   });
 } else {

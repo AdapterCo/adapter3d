@@ -54,9 +54,10 @@ exports.me = async (req, res) => {
 };
 
 // POST /api/billing/plan { tier } — muda o plano (quantidade de produtos).
-// Com assinatura ativa, o novo valor vale a partir da próxima cobrança no
-// Mercado Pago; o novo limite de produtos vale na hora. Para descer de plano,
-// os produtos já precisam caber no novo limite.
+// Só para diminuir: os produtos já precisam caber no novo limite, e o valor
+// menor vale a partir da próxima cobrança. Para aumentar é preciso pagar o mês do
+// plano maior (/billing/card ou /billing/pix): liberar aqui daria produtos de
+// graça até a cobrança seguinte.
 exports.changePlan = async (req, res) => {
   try {
     const user = await User.findOne({ id: req.user.id }).select('profileType slug subscription products._id');
@@ -73,17 +74,14 @@ exports.changePlan = async (req, res) => {
 
     const subId = user.subscription?.subscriptionId;
     const live = Boolean(subId) && user.subscription.status !== 'canceled';
-    // Sem assinatura ativa no Mercado Pago (conta antiga, cortesia ou cancelada)
-    // não há cobrança para atualizar: subir de plano aqui liberaria mais
-    // produtos de graça. Só pode descer; para subir, precisa assinar.
-    if (!live && tier > productLimit(user)) {
-      return res.status(400).json({ message: 'Para aumentar o plano é preciso ter uma assinatura ativa. Assine pela aba Plano e escolha a quantidade de produtos.' });
+    if (tier > productLimit(user)) {
+      return res.status(400).json({ message: 'Para aumentar o plano, pague o mês do plano maior na aba Plano. Se o botão de pagamento não aparecer, recarregue a página.' });
     }
     if (live) {
       if (!mp.isConfigured()) return res.status(503).json({ message: 'Troca de plano indisponível no momento.' });
       await mp.updateSubscriptionAmount(subId, { amount: price, reason: planReason(user.slug, tier) });
     }
-    await User.updateOne({ _id: user._id }, { $set: { 'subscription.tier': tier, 'subscription.pendingTier': null } });
+    await changeSubscription(user._id, () => ({ 'subscription.tier': tier, 'subscription.pendingTier': null }));
     const brl = price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     res.json({
       tier,
@@ -219,15 +217,23 @@ exports.webhook = async (req, res) => {
       const user = pre?.id ? await User.findOne({ 'subscription.subscriptionId': pre.id }).select('id subscription') : null;
       if (user) {
         userId = user.id;
-        const set = {};
-        if (pre.payer_id) set['subscription.customerId'] = String(pre.payer_id);
-        if (pre.status === 'cancelled') {
-          set['subscription.status'] = 'canceled';
-          set['subscription.invoiceUrl'] = '';
-        } else if (pre.status === 'pending' && pre.init_point) {
-          set['subscription.invoiceUrl'] = pre.init_point;
-        }
-        if (Object.keys(set).length) await User.updateOne({ _id: user._id }, { $set: set });
+        await changeSubscription(user._id, (fresh) => {
+          const s = fresh.subscription;
+          if (s.subscriptionId !== pre.id) return null; // trocada enquanto o aviso chegava
+          const set = {};
+          if (pre.payer_id) set['subscription.customerId'] = String(pre.payer_id);
+          if (pre.status === 'cancelled') {
+            set['subscription.status'] = 'canceled';
+            set['subscription.invoiceUrl'] = '';
+          } else if (pre.status === 'pending' && pre.init_point) {
+            set['subscription.invoiceUrl'] = pre.init_point;
+          } else if (pre.status === 'paused') {
+            if (!s.pausedAt) set['subscription.pausedAt'] = new Date();
+          } else if (pre.status === 'authorized' && s.pausedAt) {
+            set['subscription.pausedAt'] = null;
+          }
+          return Object.keys(set).length ? set : null;
+        });
       }
     }
 

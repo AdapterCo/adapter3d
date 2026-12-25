@@ -81,24 +81,31 @@ router.post('/auth/confirm-email', rateLimit({
 
 // Prévia de link (Open Graph) para WhatsApp/Instagram/Facebook. O nginx do
 // frontend encaminha para cá só os robôs de prévia; pessoas recebem o SPA.
-router.get('/og/tag/:id', ogController.byTag);
-router.get('/og/:slug', ogController.bySlug);
+// Limite só para quem chama direto da internet: os robôs chegam pelo nginx, todos
+// com o mesmo IP, e são limitados lá (limit_req em frontend/nginx.conf).
+const ogLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 30, failuresOnly: true,
+  message: 'Muitas requisições. Tente novamente em instantes.'
+});
+const ogLimit = (req, res, next) => (req.viaTraefik ? ogLimiter(req, res, next) : next());
+router.get('/og/tag/:id', ogLimit, ogController.byTag);
+router.get('/og/:slug', ogLimit, ogController.bySlug);
 
 // Public Card Route (By Slug)
 router.get('/users/slug/:slug', userController.getUserBySlug);
 
 // Tag Redirect Route (Find slug by Tag ID)
-// Limite generoso: é a rota que roda a cada leitura de NFC/QR, mas impede
-// varrer milhares de IDs para descobrir quais tags existem.
+// Roda a cada leitura de NFC/QR: só código inexistente conta, para impedir
+// varrer milhares de IDs sem travar uma loja cheia no mesmo Wi-Fi.
 router.get('/users/tag/:id', rateLimit({
-  windowMs: 60 * 1000, max: 60,
+  windowMs: 60 * 1000, max: 60, failuresOnly: true,
   message: 'Muitas requisições. Tente novamente em instantes.'
 }), userController.getUserByTagId);
 
 // Cupom digitado no carrinho (os códigos não vão no perfil público).
-// Limite baixo: impede testar códigos em massa.
+// Só código errado conta: impede testar códigos em massa.
 router.post('/coupons/check', rateLimit({
-  windowMs: 15 * 60 * 1000, max: 20,
+  windowMs: 15 * 60 * 1000, max: 40, failuresOnly: true,
   message: 'Muitas tentativas de cupom. Aguarde alguns minutos.'
 }), userController.checkCoupon);
 
@@ -119,14 +126,14 @@ router.delete('/google-review', auth, googleReviewController.remove);
 // Estatísticas. /track é público (perfis enviam via sendBeacon como text/plain,
 // que não exige preflight de CORS); /stats exige login do lojista.
 router.post('/track', rateLimit({
-  windowMs: 60 * 1000, max: 120,
+  windowMs: 60 * 1000, max: 600, // clientes no mesmo Wi-Fi contam juntos
   message: 'Muitas requisições.'
 }), express.text({ type: 'text/plain', limit: '16kb' }), statsController.track);
 router.get('/stats', auth, statsController.getStats);
 
 // Lista de clientes (com consentimento). POST é público (carrinho); GET/DELETE do lojista.
 router.post('/customers', rateLimit({
-  windowMs: 60 * 60 * 1000, max: 30,
+  windowMs: 60 * 60 * 1000, max: 200, // clientes no mesmo Wi-Fi contam juntos
   message: 'Muitas requisições.'
 }), customerController.register);
 router.get('/customers', auth, customerController.list);

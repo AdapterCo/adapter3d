@@ -31,7 +31,13 @@ const LABELS = [
   [/^pet\.conditions/, 'condições de saúde'],
   [/^pet/, 'dados do pet'],
   [/^theme/, 'aparência'],
-  [/^address/, 'endereço']
+  [/^address/, 'endereço'],
+  [/^customLinks/, 'links personalizados'],
+  [/^(instagram|facebook|tiktok|youtube|linkedin)$/, 'redes sociais'],
+  [/^whatsapp$/, 'WhatsApp'],
+  [/^phone$/, 'telefone'],
+  [/^pix$/, 'chave Pix'],
+  [/^name$/, 'nome']
 ];
 const labelOf = (path) => (LABELS.find(([re]) => re.test(path)) || [])[1] || 'um dos campos';
 

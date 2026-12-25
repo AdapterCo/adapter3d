@@ -4,6 +4,7 @@ import { Save, LogOut, Share2, Copy, ExternalLink, RefreshCw, Eye, X, Nfc } from
 import QRCode from 'react-qr-code';
 import api from '../services/api';
 import PublicCard from './PublicCard';
+import LoadError from '../components/LoadError';
 import NfcWriter from '../components/admin/NfcWriter';
 
 import BasicTab from '../components/admin/BasicTab';
@@ -80,6 +81,8 @@ export default function Admin() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
   const [showShareModal, setShowShareModal] = useState(false);
@@ -96,6 +99,11 @@ export default function Admin() {
         setSavedJson(JSON.stringify(response.data));
       } catch (error) {
         console.error('Error fetching data', error);
+        // Sem internet ou servidor reiniciando: a sessão continua valendo.
+        if (![401, 403, 404].includes(error.response?.status)) {
+          setLoadError(true);
+          return;
+        }
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         navigate('/login');
@@ -109,7 +117,7 @@ export default function Admin() {
     } else {
       fetchUserData();
     }
-  }, [navigate]);
+  }, [navigate, attempt]);
 
   const handleImageUpload = async (e, fieldName) => {
     const file = e.target.files[0];
@@ -194,6 +202,7 @@ export default function Admin() {
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">Carregando painel...</div>;
+  if (loadError) return <LoadError text="Não foi possível abrir o painel." onRetry={() => { setLoadError(false); setLoading(true); setAttempt(n => n + 1); }} />;
   if (!data) return null;
 
   const tabs = TABS_BY_TYPE[data.profileType] || TABS_BY_TYPE.business;
@@ -258,7 +267,7 @@ export default function Admin() {
         {/* Cobrança no cartão falhou: ainda no ar, mas precisa resolver */}
         {data.subscriptionState?.active && data.subscriptionState.cardFailed && (
           <div className="mx-6 mt-4 rounded-lg border p-3 text-sm flex flex-wrap items-center justify-between gap-2 bg-amber-50 border-amber-200 text-amber-900">
-            <span>Não conseguimos renovar seu plano no cartão. Resolva para o perfil não sair do ar.</span>
+            <span>{data.subscriptionState.paused ? 'A renovação do seu plano no cartão está pausada.' : 'Não conseguimos renovar seu plano no cartão.'} Resolva para o perfil não sair do ar.</span>
             <button onClick={() => setActiveTab('plan')} className="px-3 py-1.5 rounded-md bg-white border font-medium hover:bg-gray-50">
               Ver plano e pagar
             </button>

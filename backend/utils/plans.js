@@ -41,7 +41,8 @@ function graceEnd(user) {
 }
 
 // Situação da assinatura. graceUntil: vencida, mas ainda no ar pela tolerância.
-// cardFailed: a cobrança no cartão falhou, o lojista precisa agir. status:
+// cardFailed: a renovação no cartão falhou ou está pausada (paused), o lojista
+// precisa agir. status:
 //   'not_required' (tipo sem mensalidade) | 'legacy' | 'active' |
 //   'pending' (aguardando o primeiro pagamento) | 'expired' (vencida) |
 //   'canceled' (cancelada e já vencida)
@@ -53,14 +54,14 @@ function subscriptionState(user, now = new Date()) {
   const until = s.activeUntil ? new Date(s.activeUntil) : null;
   const grace = graceEnd(user);
   if (until && now <= until) {
-    const cardFailed = hasLiveSubscription(user) && Boolean(s.cardFailedAt);
+    const cardFailed = hasLiveSubscription(user) && Boolean(s.cardFailedAt || s.pausedAt);
     return {
       required: true, active: true, status: 'active', activeUntil: until, canceled: s.status === 'canceled',
-      graceUntil: null, cardFailed, onlineUntil: (cardFailed && grace) || until
+      graceUntil: null, cardFailed, paused: cardFailed && Boolean(s.pausedAt), onlineUntil: (cardFailed && grace) || until
     };
   }
   if (grace && now <= grace) {
-    return { required: true, active: true, status: 'active', activeUntil: until, canceled: false, graceUntil: grace, cardFailed: true, onlineUntil: grace };
+    return { required: true, active: true, status: 'active', activeUntil: until, canceled: false, graceUntil: grace, cardFailed: true, paused: Boolean(s.pausedAt), onlineUntil: grace };
   }
   if (s.status === 'canceled') return { required: true, active: false, status: 'canceled', activeUntil: until };
   if (!until) return { required: true, active: false, status: 'pending', activeUntil: null };

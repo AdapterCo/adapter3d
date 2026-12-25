@@ -72,7 +72,7 @@ export default function LinksTab({ data, setData }) {
       <div className="space-y-4">
         <h3 className="font-semibold text-lg border-b pb-2 flex justify-between items-center">
           Links Personalizados
-          <button onClick={addCustomLink} className="text-sm text-blue-600 font-medium">+ Adicionar</button>
+          <button onClick={addCustomLink} disabled={data.customLinks.length >= 50} className="text-sm text-blue-600 font-medium disabled:opacity-50">+ Adicionar</button>
         </h3>
         {data.customLinks.map((link, index) => (
           <div key={index} className="flex gap-2 items-start bg-gray-50 p-3 rounded-lg border">

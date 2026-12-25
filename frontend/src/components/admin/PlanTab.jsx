@@ -9,6 +9,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 
 
 const STATUS = {
   active: { label: 'Ativa', cls: 'bg-green-100 text-green-800', icon: CheckCircle2 },
+  paused: { label: 'Renovação pausada', cls: 'bg-amber-100 text-amber-800', icon: AlertTriangle },
   cardFailed: { label: 'Cobrança não aprovada', cls: 'bg-amber-100 text-amber-800', icon: AlertTriangle },
   legacy: { label: 'Conta antiga (sem cobrança)', cls: 'bg-blue-100 text-blue-800', icon: CheckCircle2 },
   pending: { label: 'Aguardando pagamento', cls: 'bg-amber-100 text-amber-800', icon: Clock },
@@ -70,8 +71,8 @@ export default function PlanTab({ onServerUpdate }) {
   // Troca de plano (quantidade de produtos).
   const changePlan = async (opt) => {
     const up = opt.tier > info.tier;
-    // Sem renovação no cartão, aumentar = pagar um mês do plano maior.
-    if (up && !info.hasSubscription) {
+    // Aumentar = pagar um mês do plano maior.
+    if (up) {
       setError(''); setMsg('');
       setPayTier(opt.tier);
       return;
@@ -79,7 +80,7 @@ export default function PlanTab({ onServerUpdate }) {
     const ok = await askConfirm({
       title: `Mudar para o plano de até ${opt.tier} produtos?`,
       text: info.hasSubscription
-        ? `Passa a custar ${brl(opt.price)}/mês a partir da próxima cobrança${up ? '. O limite maior já fica liberado agora' : ''}.`
+        ? `Passa a custar ${brl(opt.price)}/mês a partir da próxima cobrança. O limite menor já vale agora.`
         : `O plano custa ${brl(opt.price)}/mês.`,
       confirm: 'Mudar de plano'
     });
@@ -99,7 +100,7 @@ export default function PlanTab({ onServerUpdate }) {
   if (!info) return <p className="text-red-600">{error}</p>;
   if (!info.required) return <p className="text-gray-600">Este tipo de perfil não tem mensalidade.</p>;
 
-  const st = info.cardFailed ? STATUS.cardFailed : STATUS[info.status] || STATUS.pending;
+  const st = info.paused ? STATUS.paused : info.cardFailed ? STATUS.cardFailed : STATUS[info.status] || STATUS.pending;
   const online = info.status === 'active' || info.status === 'legacy';
   const pay = payTier === null ? null : info.plans.find(p => p.tier === payTier) || { tier: info.tier, price: info.price };
   const upgrading = pay && pay.tier > info.tier;
@@ -120,7 +121,7 @@ export default function PlanTab({ onServerUpdate }) {
 
         {info.cardFailed && (
           <p className="text-sm text-amber-800">
-            Não conseguimos renovar no cartão. Seu perfil fica no ar até <strong>{fmtDate(info.onlineUntil)}</strong>. Pague com Pix ou cadastre outro cartão para não sair do ar.
+            {info.paused ? 'A renovação no cartão está pausada no Mercado Pago.' : 'Não conseguimos renovar no cartão.'} Seu perfil fica no ar até <strong>{fmtDate(info.onlineUntil)}</strong>. {info.canPayPix ? 'Pague com Pix ou cadastre outro cartão' : 'Cadastre o cartão de novo'} para não sair do ar.
           </p>
         )}
         {info.status === 'active' && !info.cardFailed && (
@@ -137,7 +138,7 @@ export default function PlanTab({ onServerUpdate }) {
         {info.canPay && !pay && (
           <button onClick={() => { setError(''); setMsg(''); setPayTier(info.tier); }}
             className={`w-full py-3 rounded-lg font-semibold ${online && !info.cardFailed ? 'border text-gray-800 hover:bg-gray-50' : 'bg-green-600 hover:bg-green-700 text-white'}`}>
-            {info.status === 'legacy' ? 'Assinar agora' : info.cardFailed ? 'Pagar com Pix ou trocar o cartão' : !online ? `Pagar ${brl(info.price)} e voltar ao ar` : info.canPayPix ? 'Renovar com Pix ou cartão' : 'Ativar renovação no cartão'}
+            {info.status === 'legacy' ? 'Assinar agora' : info.cardFailed ? (info.canPayPix ? 'Pagar com Pix ou trocar o cartão' : 'Cadastrar o cartão de novo') : !online ? `Pagar ${brl(info.price)} e voltar ao ar` : info.canPayPix ? 'Renovar com Pix ou cartão' : 'Ativar renovação no cartão'}
           </button>
         )}
 
@@ -146,18 +147,20 @@ export default function PlanTab({ onServerUpdate }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold text-gray-900">Até {pay.tier} produtos · {brl(pay.price)}/mês</p>
-                {upgrading && <p className="text-sm text-gray-500">O novo limite vale assim que o pagamento for aprovado, e você ganha mais 1 mês.</p>}
+                {upgrading && <p className="text-sm text-gray-500">O novo limite vale assim que o pagamento for aprovado, e você ganha mais 1 mês.{info.hasSubscription ? ` A renovação passa para o cartão informado aqui, por ${brl(pay.price)}/mês.` : ''}</p>}
               </div>
               <button onClick={() => setPayTier(null)} className="text-sm text-gray-500 hover:underline">Fechar</button>
             </div>
-            {!info.publicKey && !upgrading && !info.canPayPix ? (
+            {info.hasSubscription && !info.publicKey ? (
+              <p className="text-sm text-gray-600">O pagamento com cartão está indisponível no momento. Tente de novo mais tarde.</p>
+            ) : !info.publicKey && !upgrading && !info.canPayPix ? (
               <p className="text-sm text-gray-600">Seu mês já está pago. A renovação por Pix abre 10 dias antes do vencimento.</p>
             ) : (
               <PaymentPanel
                 key={pay.tier}
                 amount={pay.price}
                 publicKey={info.publicKey}
-                allowPix={upgrading || info.canPayPix}
+                allowPix={!info.hasSubscription && (upgrading || info.canPayPix)}
                 cardNote={cardChargesNow ? undefined : `Nada é cobrado agora: seu mês já está pago. A primeira cobrança de ${brl(pay.price)} será em ${fmtDate(info.activeUntil)}.`}
                 cardLabel={cardChargesNow ? undefined : 'Ativar renovação automática'}
                 createPix={() => api.post('/billing/pix', { tier: pay.tier }).then(r => r.data)}
