@@ -215,16 +215,16 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col">
-      <div className="w-full bg-white min-h-screen overflow-y-auto shadow-xl z-10 flex flex-col">
+      <div className="w-full bg-white min-h-screen shadow-xl z-10 flex flex-col">
         {/* Header */}
-        <header className="px-6 py-4 border-b flex justify-between items-center sticky top-0 bg-white z-20">
-          <div>
+        <header className="px-4 sm:px-6 py-3 sm:py-4 border-b flex flex-wrap justify-between items-center gap-x-4 gap-y-2 sticky top-0 bg-white z-20">
+          <div className="min-w-0">
             <h1 className="text-xl font-bold text-gray-800">Painel de Controle</h1>
-            <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline flex items-center mt-1">
-              {window.location.host}/{data.slug} <ExternalLink className="w-3 h-3 ml-1" />
+            <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline flex items-center mt-1 break-all">
+              {window.location.host}/{data.slug} <ExternalLink className="w-3 h-3 ml-1 flex-shrink-0" />
             </a>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1 sm:gap-2 w-full lg:w-auto">
             <button aria-label="Ver como ficou" onClick={() => setShowPreviewModal(true)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg flex items-center transition-colors">
               <Eye className="w-5 h-5 mr-1" /> <span className="hidden sm:inline">Prévia</span>
             </button>
@@ -240,7 +240,7 @@ export default function Admin() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className={`relative px-4 py-2 text-white rounded-lg flex items-center font-medium transition-colors disabled:opacity-70 ${dirty ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700'}`}
+              className={`relative ml-auto px-4 py-2 text-white rounded-lg flex items-center font-medium transition-colors disabled:opacity-70 ${dirty ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700'}`}
               title={dirty ? 'Há alterações não salvas (Ctrl+S)' : 'Tudo salvo'}
             >
               {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
@@ -275,7 +275,7 @@ export default function Admin() {
         )}
 
         {dirty && (
-          <div className="sticky top-[73px] z-10 mx-6 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2" role="status">
+          <div className="lg:sticky lg:top-[85px] z-10 mx-6 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2" role="status">
             <span>Você tem alterações não salvas.</span>
             <button onClick={handleSave} disabled={saving} className="px-3 py-1 rounded-md bg-amber-600 text-white font-medium hover:bg-amber-700 disabled:opacity-70">Salvar agora</button>
           </div>
