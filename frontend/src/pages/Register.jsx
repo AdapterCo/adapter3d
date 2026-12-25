@@ -144,7 +144,7 @@ export default function Register() {
             </label>
             <div className="flex rounded-lg border border-gray-300 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent overflow-hidden bg-gray-50">
               <span className="px-3 py-3 text-gray-500 bg-gray-100 text-sm flex-shrink-0 select-none border-r">
-                adapterco.com.br/
+                {window.location.host}/
               </span>
               <input
                 type="text"

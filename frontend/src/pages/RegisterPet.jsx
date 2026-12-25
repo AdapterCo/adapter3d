@@ -190,7 +190,7 @@ export default function RegisterPet({ tagId }) {
               <label className="block text-sm font-medium text-gray-700 mb-1">Link do pet</label>
               <div className="flex rounded-lg border border-gray-300 overflow-hidden bg-gray-100">
                 <span className="px-3 py-2 text-gray-500 bg-gray-100 text-sm flex-shrink-0 select-none border-r">
-                  adapterco.com.br/
+                  {window.location.host}/
                 </span>
                 <div className="w-full px-3 py-2 text-gray-700 font-mono text-sm">
                   {tagId}

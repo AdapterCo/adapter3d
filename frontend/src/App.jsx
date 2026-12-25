@@ -6,6 +6,7 @@ import Register from './pages/Register';
 import TagRedirect from './pages/TagRedirect';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import ConfirmEmail from './pages/ConfirmEmail';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import Subscribe from './pages/Subscribe';
@@ -21,6 +22,7 @@ function App() {
         <Route path="/tag/:id" element={<TagRedirect />} />
         <Route path="/esqueci-senha" element={<ForgotPassword />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
+        <Route path="/confirmar-email" element={<ConfirmEmail />} />
         <Route path="/termos" element={<Terms />} />
         <Route path="/privacidade" element={<Privacy />} />
         <Route path="/assinar" element={<Subscribe />} />

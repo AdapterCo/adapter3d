@@ -60,6 +60,7 @@ async function runRenewalReminders(now = new Date()) {
   if (hour < SEND_FROM_HOUR) return { sent: 0 };
   const users = await User.find({
     profileType: { $in: PAID_TYPES },
+    blockedAt: null,
     'subscription.status': 'active',
     $or: [{ 'subscription.payments.0': { $exists: true } }, { 'subscription.subscriptionId': { $gt: '' } }],
     // 5 dias: até 3 de tolerância do cartão + 2 do aviso de que saiu do ar.

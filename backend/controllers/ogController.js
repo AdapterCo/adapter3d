@@ -1,4 +1,4 @@
-const User = require('../models/User');
+const { findProfileBySlug, findProfileByTag } = require('../utils/findProfile');
 const { isProfileOnline } = require('../utils/plans');
 
 // Prévia de link (Open Graph) para robôs de WhatsApp, Instagram, Facebook,
@@ -115,9 +115,9 @@ function renderProduct(res, user, p) {
   });
 }
 
-const FIELDS = 'name slug avatar address profileType pet.name pet.lostMode signupSource subscription products categories';
+const FIELDS = 'name slug avatar address profileType pet.name pet.lostMode signupSource subscription blockedAt products categories';
 
-// Perfil fora do ar (assinatura não paga): prévia genérica, sem dados da loja.
+// Perfil fora do ar (assinatura não paga ou conta bloqueada): prévia genérica, sem dados da loja.
 const renderUserOrUnavailable = (res, user, productId) => {
   if (!isProfileOnline(user)) return renderNotFound(res);
   const product = findProduct(user, productId);
@@ -127,9 +127,7 @@ const renderUserOrUnavailable = (res, user, productId) => {
 // GET /api/og/:slug  (aceita também slugs antigos do perfil)
 exports.bySlug = async (req, res) => {
   try {
-    const slug = String(req.params.slug || '').toLowerCase().slice(0, 64);
-    const user = await User.findOne({ slug }).select(FIELDS).lean()
-      || await User.findOne({ previousSlugs: slug }).select(FIELDS).lean();
+    const user = await findProfileBySlug(req.params.slug, FIELDS);
     return user ? renderUserOrUnavailable(res, user, req.query.p) : renderNotFound(res);
   } catch (error) {
     console.error('og bySlug error:', error.message);
@@ -140,8 +138,7 @@ exports.bySlug = async (req, res) => {
 // GET /api/og/tag/:id  (endereço permanente gravado nas tags e QRs)
 exports.byTag = async (req, res) => {
   try {
-    const id = String(req.params.id || '').slice(0, 64);
-    const user = await User.findOne({ id }).select(FIELDS).lean();
+    const user = await findProfileByTag(req.params.id, FIELDS);
     return user ? renderUserOrUnavailable(res, user) : renderNotFound(res);
   } catch (error) {
     console.error('og byTag error:', error.message);

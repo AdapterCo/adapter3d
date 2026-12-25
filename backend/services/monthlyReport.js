@@ -141,7 +141,7 @@ async function runMonthlyReports(now = new Date()) {
   const month = prevMonth(`${b.year}-${String(b.month).padStart(2, '0')}`);
 
   let sent = 0;
-  const candidates = await User.find({ emailReports: { $ne: false }, 'reports.lastMonthlySent': { $ne: month } })
+  const candidates = await User.find({ blockedAt: null, emailReports: { $ne: false }, 'reports.lastMonthlySent': { $ne: month } })
     .select('_id id email name profileType reports').lean();
   for (const u of candidates) {
     const claimed = await User.updateOne(

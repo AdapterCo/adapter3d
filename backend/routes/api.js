@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 
 const authController = require('../controllers/authController');
+const accountController = require('../controllers/accountController');
 const userController = require('../controllers/userController');
 const adminController = require('../controllers/adminController');
 const googleReviewController = require('../controllers/googleReviewController');
@@ -63,6 +64,20 @@ router.post('/auth/reset-password', rateLimit({
   windowMs: 15 * 60 * 1000, max: 10,
   message: 'Muitas tentativas. Aguarde alguns minutos.'
 }), authController.resetPassword);
+
+// Trocar senha e e-mail pelo painel (pedem a senha atual).
+router.post('/auth/change-password', auth, rateLimit({
+  windowMs: 15 * 60 * 1000, max: 10,
+  message: 'Muitas tentativas. Aguarde alguns minutos.'
+}), accountController.changePassword);
+router.post('/auth/change-email', auth, rateLimit({
+  windowMs: 60 * 60 * 1000, max: 5,
+  message: 'Muitos pedidos de troca de e-mail. Tente novamente mais tarde.'
+}), accountController.changeEmail);
+router.post('/auth/confirm-email', rateLimit({
+  windowMs: 15 * 60 * 1000, max: 10,
+  message: 'Muitas tentativas. Aguarde alguns minutos.'
+}), accountController.confirmEmail);
 
 // Prévia de link (Open Graph) para WhatsApp/Instagram/Facebook. O nginx do
 // frontend encaminha para cá só os robôs de prévia; pessoas recebem o SPA.
@@ -150,6 +165,8 @@ router.delete('/admin/tags/:id', adminAuth, adminController.deleteTag);
 router.get('/admin/summary', adminAuth, adminController.summary);
 router.get('/admin/users', adminAuth, adminController.listUsers);
 router.post('/admin/users/:id/active-until', adminAuth, adminController.setActiveUntil);
+router.post('/admin/users/:id/block', adminAuth, adminController.setBlocked);
+router.delete('/admin/users/:id', adminAuth, adminController.deleteUser);
 router.get('/admin/shipments', adminAuth, adminController.listShipments);
 router.post('/admin/shipments/:id/link-tag', adminAuth, adminController.linkTag);
 router.post('/admin/users/:id/send-report', adminAuth, adminController.sendReport);

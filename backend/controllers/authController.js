@@ -9,6 +9,7 @@ const { isPaidType, subscriptionState, productLimit } = require('../utils/plans'
 const PAID_SIGNUP_MESSAGE = 'Cardápio e vitrine agora funcionam por assinatura: crie sua conta em /assinar. A tag é enviada depois para o seu endereço.';
 const {
   MIN_PASSWORD_LENGTH,
+  BLOCKED_MESSAGE,
   EMAIL_COLLATION,
   normalizeEmail,
   isValidEmail,
@@ -42,6 +43,9 @@ exports.login = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ message: 'Credenciais inválidas' });
     }
+
+    // Só depois da senha certa: não revela a terceiros que a conta existe.
+    if (user.blockedAt) return res.status(403).json({ message: BLOCKED_MESSAGE });
 
     const payload = { user: { id: user.id, slug: user.slug, v: user.tokenVersion || 0 } };
 

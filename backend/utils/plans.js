@@ -67,7 +67,8 @@ function subscriptionState(user, now = new Date()) {
   return { required: true, active: false, status: 'expired', activeUntil: until };
 }
 
-const isProfileOnline = (user, now) => subscriptionState(user, now).active;
+// Quem consulta precisa trazer blockedAt no select, além dos campos da assinatura.
+const isProfileOnline = (user, now) => !user.blockedAt && subscriptionState(user, now).active;
 
 // Fim do dia (23:59:59 de Brasília) da data informada + N meses.
 function endOfDayPlusMonths(dateStr, months) {

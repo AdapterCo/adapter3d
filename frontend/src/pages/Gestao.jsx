@@ -11,6 +11,7 @@ const STATE = {
   legacy: ['Legado', 'bg-blue-100 text-blue-800'],
   pending: ['Aguardando pgto', 'bg-amber-100 text-amber-800'],
   expired: ['Vencida', 'bg-red-100 text-red-800'],
+  blocked: ['Bloqueada', 'bg-red-600 text-white'],
   canceled: ['Cancelada', 'bg-gray-200 text-gray-700'],
   not_required: ['Sem mensalidade', 'bg-gray-100 text-gray-600']
 };
@@ -24,7 +25,7 @@ function useAdminApi(key, onUnauthorized) {
       return res.data;
     } catch (err) {
       if (err.response?.status === 401) onUnauthorized();
-      throw new Error(err.response?.data?.message || 'Erro na requisição.', { cause: err });
+      throw Object.assign(new Error(err.response?.data?.message || 'Erro na requisição.', { cause: err }), { code: err.response?.data?.code });
     }
   }, [key, onUnauthorized]);
 }
@@ -108,6 +109,32 @@ function Subscribers({ call }) {
     } catch (e) { setMsg(e.message); }
   };
 
+  const toggleBlock = async (u) => {
+    const blocked = !u.blockedAt;
+    if (!window.confirm(blocked
+      ? `Bloquear ${u.name}? O perfil sai do ar, o lojista perde o acesso ao painel e a renovação no cartão é cancelada.`
+      : `Desbloquear ${u.name}? A renovação no cartão não volta sozinha: o lojista precisa cadastrar o cartão de novo.`)) return;
+    try {
+      const res = await call('post', `/admin/users/${encodeURIComponent(u.id)}/block`, { blocked });
+      setUsers(list => list.map(x => (x.id === u.id ? res.user : x)));
+      setMsg(res.warning || `${blocked ? 'Bloqueada' : 'Desbloqueada'}: ${u.name}`);
+    } catch (e) { setMsg(e.message); }
+  };
+
+  const remove = async (u) => {
+    const typed = window.prompt(`Excluir ${u.name} para sempre? Apaga o perfil, as fotos, os clientes e as estatísticas, e cancela a renovação no cartão. Não devolve pagamentos.\n\nPara confirmar, digite o link da conta: ${u.slug}`);
+    if (typed === null) return;
+    const url = `/admin/users/${encodeURIComponent(u.id)}`;
+    const done = () => { setUsers(list => list.filter(x => x.id !== u.id)); setMsg(`Conta excluída: ${u.name}`); };
+    try {
+      await call('delete', url, { confirm: typed.trim() });
+      done();
+    } catch (e) {
+      if (e.code !== 'subscription_not_canceled' || !window.confirm(`${e.message}\n\nExcluir mesmo assim? Você precisa cancelar essa assinatura no Mercado Pago, senão o cliente continua sendo cobrado.`)) return setMsg(e.message);
+      try { await call('delete', url, { confirm: typed.trim(), force: true }); done(); } catch (err) { setMsg(err.message); }
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
@@ -128,7 +155,7 @@ function Subscribers({ call }) {
       <div className="overflow-x-auto bg-white border rounded-xl">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs uppercase text-gray-500 border-b">
-            <th className="p-3">Conta</th><th className="p-3">Tipo</th><th className="p-3">Assinatura</th><th className="p-3">Ativo até</th><th className="p-3">Ajuste manual</th>
+            <th className="p-3">Conta</th><th className="p-3">Tipo</th><th className="p-3">Assinatura</th><th className="p-3">Ativo até</th><th className="p-3">Ajuste manual</th><th className="p-3">Ações</th>
           </tr></thead>
           <tbody>
             {users.map(u => (
@@ -140,6 +167,7 @@ function Subscribers({ call }) {
                 </td>
                 <td className="p-3">{TYPE_LABEL[u.profileType]}</td>
                 <td className="p-3 space-y-1">
+                  {u.blockedAt && <Badge state="blocked" />}
                   <Badge state={u.subscription.state} />
                   {u.subscription.tier && <p className="text-xs text-gray-600">plano até {u.subscription.tier} produtos</p>}
                   {u.subscription.canceled && u.subscription.state === 'active' && <p className="text-xs text-gray-500">renovação cancelada</p>}
@@ -154,6 +182,12 @@ function Subscribers({ call }) {
                       <button onClick={() => saveDate(u)} className="px-2 py-1 bg-gray-900 text-white rounded text-xs">Salvar</button>
                     </div>
                   )}
+                </td>
+                <td className="p-3">
+                  <div className="flex gap-1">
+                    <button onClick={() => toggleBlock(u)} className="px-2 py-1 border rounded text-xs">{u.blockedAt ? 'Desbloquear' : 'Bloquear'}</button>
+                    <button onClick={() => remove(u)} className="px-2 py-1 border border-red-300 text-red-700 rounded text-xs">Excluir</button>
+                  </div>
                 </td>
               </tr>
             ))}

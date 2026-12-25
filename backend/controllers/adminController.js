@@ -1,7 +1,12 @@
 const crypto = require('crypto');
 const Tag = require('../models/Tag');
 const User = require('../models/User');
-const { isPaidType, subscriptionState, endOfDayPlusMonths } = require('../utils/plans');
+const Customer = require('../models/Customer');
+const Event = require('../models/Event');
+const mp = require('../services/mercadopago');
+const { changeSubscription, hasLiveSubscription } = require('../services/subscriptionPayments');
+const { cleanupOrphanedImages } = require('./userController');
+const { isPaidType, subscriptionState, isProfileOnline, endOfDayPlusMonths } = require('../utils/plans');
 
 const VALID_PROFILE_TYPES = ['business', 'pet', 'menu', 'storefront'];
 
@@ -103,7 +108,7 @@ exports.deleteTag = async (req, res) => {
   }
 };
 
-const USER_LIST_FIELDS = 'id slug name email profileType createdAt signupSource subscription shipping';
+const USER_LIST_FIELDS = 'id slug name email profileType createdAt signupSource subscription blockedAt shipping';
 
 function adminUserView(u) {
   const state = subscriptionState(u);
@@ -115,9 +120,10 @@ function adminUserView(u) {
     profileType: u.profileType,
     createdAt: u.createdAt,
     signupSource: u.signupSource || 'tag',
+    blockedAt: u.blockedAt || null,
     subscription: {
       state: state.status,
-      online: state.active,
+      online: isProfileOnline(u),
       activeUntil: state.activeUntil || u.subscription?.activeUntil || null,
       canceled: u.subscription?.status === 'canceled',
       customerId: u.subscription?.customerId || '',
@@ -208,6 +214,71 @@ exports.setActiveUntil = async (req, res) => {
   } catch (error) {
     console.error('admin setActiveUntil error:', error);
     res.status(500).json({ message: 'Erro ao atualizar.' });
+  }
+};
+
+// POST /api/admin/users/:id/block { blocked: true|false }
+// Bloqueada: perfil fora do ar (link, QR e tag) e painel sem acesso. Também
+// cancela a renovação no cartão, para não cobrar por um serviço suspenso.
+// Desbloquear não religa a renovação: o lojista cadastra o cartão de novo.
+exports.setBlocked = async (req, res) => {
+  try {
+    if (typeof req.body?.blocked !== 'boolean') return res.status(400).json({ message: 'Informe blocked: true ou false.' });
+    const { blocked } = req.body;
+    const user = await User.findOne({ id: req.params.id }).select(USER_LIST_FIELDS);
+    if (!user) return res.status(404).json({ message: 'Usuário não encontrado.' });
+    await User.updateOne({ _id: user._id }, { $set: { blockedAt: blocked ? user.blockedAt || new Date() : null } });
+
+    let warning = '';
+    if (blocked && hasLiveSubscription(user)) {
+      try {
+        await mp.cancelSubscription(user.subscription.subscriptionId);
+        await changeSubscription(user._id, () => ({ 'subscription.status': 'canceled' }));
+      } catch (err) {
+        console.error(`bloqueio de ${user.id}: falha ao cancelar a assinatura ${user.subscription.subscriptionId}:`, mp.errorMessage(err));
+        warning = `A conta foi bloqueada, mas a cobrança no cartão continua. Cancele no Mercado Pago a assinatura ${user.subscription.subscriptionId}.`;
+      }
+    }
+    const fresh = await User.findOne({ _id: user._id }).select(USER_LIST_FIELDS);
+    res.json({ user: adminUserView(fresh), warning });
+  } catch (error) {
+    console.error('admin setBlocked error:', error);
+    res.status(500).json({ message: 'Erro ao atualizar.' });
+  }
+};
+
+// DELETE /api/admin/users/:id { confirm: '<link da conta>', force? }
+// Apaga a conta e o que é dela: clientes, estatísticas e fotos. As tags voltam a
+// ficar livres. Sem volta (só pelos backups). `force`: exclui mesmo sem
+// conseguir cancelar a assinatura no Mercado Pago (ex.: criada em outra conta).
+exports.deleteUser = async (req, res) => {
+  try {
+    const user = await User.findOne({ id: req.params.id });
+    if (!user) return res.status(404).json({ message: 'Usuário não encontrado.' });
+    if (req.body?.confirm !== user.slug) return res.status(400).json({ message: 'Confirmação incorreta: digite o link da conta.' });
+
+    if (hasLiveSubscription(user) && req.body.force !== true) {
+      try {
+        await mp.cancelSubscription(user.subscription.subscriptionId);
+      } catch (err) {
+        console.error(`exclusão de ${user.id}: falha ao cancelar a assinatura ${user.subscription.subscriptionId}:`, mp.errorMessage(err));
+        return res.status(409).json({
+          code: 'subscription_not_canceled',
+          message: `Nada foi excluído: não consegui cancelar a assinatura ${user.subscription.subscriptionId} no Mercado Pago.`
+        });
+      }
+    }
+    // A conta sai por último: se algo falhar no meio, dá para repetir.
+    await Customer.deleteMany({ profile: user.id });
+    await Event.deleteMany({ profile: user.id });
+    await Tag.updateMany({ $or: [{ activatedBy: user._id }, { id: user.id }] }, { $set: { isActivated: false, activatedBy: null } });
+    await User.deleteOne({ _id: user._id });
+    cleanupOrphanedImages(user.toObject(), {});
+    console.log(`conta ${user.id} excluída pelo administrador`);
+    res.json({ message: 'Conta excluída.', id: user.id });
+  } catch (error) {
+    console.error('admin deleteUser error:', error);
+    res.status(500).json({ message: 'Erro ao excluir. Tente de novo.' });
   }
 };
 

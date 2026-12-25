@@ -96,6 +96,12 @@ const userSchema = new mongoose.Schema({
   // e-mail. select:false = nunca sai em consultas sem pedir explicitamente.
   resetPasswordHash: { type: String, default: null, select: false },
   resetPasswordExpires: { type: Date, default: null, select: false },
+  // Troca de e-mail pelo painel: vale quando o link enviado ao novo endereço é aberto.
+  pendingEmail: { type: String, default: '' },
+  emailChangeHash: { type: String, default: null, select: false },
+  emailChangeExpires: { type: Date, default: null, select: false },
+  // Bloqueio pelo administrador (/gestao): perfil fora do ar e painel sem acesso.
+  blockedAt: { type: Date, default: null },
   // Como a conta foi criada: 'tag' (ativação pelo código da tag — cartão/pet e
   // contas antigas) ou 'subscription' (cardápio/vitrine pelo site, com assinatura).
   signupSource: { type: String, enum: ['tag', 'subscription'], default: 'tag' },

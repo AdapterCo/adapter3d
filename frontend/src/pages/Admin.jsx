@@ -23,13 +23,14 @@ import PlanTab from '../components/admin/PlanTab';
 import HoursTab from '../components/admin/HoursTab';
 import TablesTab from '../components/admin/TablesTab';
 import CustomersTab from '../components/admin/CustomersTab';
+import AccountTab from '../components/admin/AccountTab';
 import ProfileChecklist from '../components/admin/ProfileChecklist';
 
 const TABS_BY_TYPE = {
-  business: ['basic', 'stats', 'links', 'review', 'theme'],
-  pet: ['basic', 'stats', 'pet', 'owner', 'health', 'lost', 'theme'],
-  menu: ['basic', 'stats', 'customers', 'plan', 'categories', 'products', 'orders', 'tables', 'hours', 'contact', 'review', 'theme'],
-  storefront: ['basic', 'stats', 'customers', 'plan', 'categories', 'products', 'orders', 'hours', 'contact', 'review', 'theme']
+  business: ['basic', 'stats', 'links', 'review', 'theme', 'account'],
+  pet: ['basic', 'stats', 'pet', 'owner', 'health', 'lost', 'theme', 'account'],
+  menu: ['basic', 'stats', 'customers', 'plan', 'categories', 'products', 'orders', 'tables', 'hours', 'contact', 'review', 'theme', 'account'],
+  storefront: ['basic', 'stats', 'customers', 'plan', 'categories', 'products', 'orders', 'hours', 'contact', 'review', 'theme', 'account']
 };
 
 const TAB_LABEL = {
@@ -49,7 +50,8 @@ const TAB_LABEL = {
   plan: '💳 Plano',
   hours: '🕒 Horários',
   tables: '🍽️ Mesas',
-  customers: '👥 Clientes'
+  customers: '👥 Clientes',
+  account: '🔒 Senha e e-mail'
 };
 
 const TAB_COMPONENT = {
@@ -69,7 +71,8 @@ const TAB_COMPONENT = {
   plan: PlanTab,
   hours: HoursTab,
   tables: TablesTab,
-  customers: CustomersTab
+  customers: CustomersTab,
+  account: AccountTab
 };
 
 export default function Admin() {

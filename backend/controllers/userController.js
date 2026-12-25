@@ -1,9 +1,9 @@
 const User = require('../models/User');
-const Tag = require('../models/Tag');
 const storage = require('../services/storage');
 const { isProfileOnline, isPaidType, productLimit } = require('../utils/plans');
 const { normalizeSlug, isValidSlug } = require('../utils/validation');
 const { slugTakenByTag } = require('../utils/tagSlug');
+const { findProfileBySlug, findProfileByTag } = require('../utils/findProfile');
 const { missingNames, messageFor } = require('../utils/saveErrors');
 const { optimizeImage } = require('../services/imageProcessor');
 
@@ -18,17 +18,15 @@ const PUBLIC_FIELDS = [
 // Get User by Slug (Public Card View)
 exports.getUserBySlug = async (req, res) => {
   try {
-    const { slug } = req.params;
-    // Busca pelo slug atual; se não achar, por um slug antigo do perfil (o
-    // frontend corrige a URL para o slug atual).
-    const user = await User.findOne({ slug }).select('-password -email -previousSlugs')
-      || await User.findOne({ previousSlugs: slug }).select('-password -email -previousSlugs');
+    // Link antigo ou com maiúsculas também abre (o frontend corrige a URL).
+    const user = await findProfileBySlug(req.params.slug, '-password -email -previousSlugs');
 
     if (!user) {
       return res.status(404).json({ message: 'Perfil não encontrado' });
     }
 
-    // Cardápio/vitrine sem assinatura paga: fora do ar (link, QR e tag).
+    // Sem assinatura paga (cardápio/vitrine) ou conta bloqueada: fora do ar
+    // (link, QR e tag).
     if (!isProfileOnline(user)) {
       return res.status(403).json({ unavailable: true, message: 'Perfil temporariamente indisponível.' });
     }
@@ -61,7 +59,7 @@ exports.checkCoupon = async (req, res) => {
     if (!slug || !code) return res.status(400).json({ message: 'Digite o código do cupom.' });
 
     const user = await User.findOne({ slug })
-      .select('profileType signupSource subscription orderSettings.coupons').lean();
+      .select('profileType signupSource subscription blockedAt orderSettings.coupons').lean();
     if (!user || !isProfileOnline(user)) return res.status(404).json({ message: 'Cupom inválido ou expirado.' });
 
     const coupon = (user.orderSettings?.coupons || [])
@@ -78,16 +76,7 @@ exports.checkCoupon = async (req, res) => {
 // Get User by Tag ID (For Physical NFC Redirection)
 exports.getUserByTagId = async (req, res) => {
   try {
-    const { id } = req.params;
-    // 1) ID da própria conta (contas antigas: = código da tag; contas por
-    //    assinatura: "u-...", usado para gravar a tag pelo painel).
-    let user = await User.findOne({ id }).select('slug');
-    // 2) Tag física vinculada depois a uma conta (envio pelo /gestao).
-    if (!user) {
-      const tag = await Tag.findOne({ id, activatedBy: { $ne: null } }).select('activatedBy').lean();
-      if (tag) user = await User.findById(tag.activatedBy).select('slug');
-    }
-
+    const user = await findProfileByTag(req.params.id, 'slug');
     if (!user) {
       return res.status(404).json({ message: 'Tag não ativada' });
     }
@@ -136,6 +125,8 @@ function cleanupOrphanedImages(before, after) {
       .catch(err => console.warn('Falha ao deletar imagem órfã do MinIO:', url, err.message));
   }
 }
+
+exports.cleanupOrphanedImages = cleanupOrphanedImages;
 
 // Únicos campos que o dono do perfil pode alterar por esta rota. Qualquer outro
 // (id, email, password, profileType, timestamps, futuros campos de plano/cobrança)

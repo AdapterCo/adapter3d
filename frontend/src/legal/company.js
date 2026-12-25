@@ -7,7 +7,7 @@ export const COMPANY = {
   document: '09397729900',
   email: 'contato@adapterco.com.br',
   city: 'Rio de Janeiro/RJ',
-  updatedAt: '15/11/2026'
+  updatedAt: '25/12/2026'
 };
 
 export const isDraft = Object.values(COMPANY).some(v => String(v).includes('[PREENCHER'));

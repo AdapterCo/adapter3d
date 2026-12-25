@@ -1,10 +1,11 @@
 // Regras de validação compartilhadas entre cadastro (authController) e
 // atualização de perfil (userController).
 
-const RESERVED_SLUGS = new Set(['admin', 'register', 'tag', 'api', 'login', 'uploads', 'auth', 'esqueci-senha', 'redefinir-senha', 'termos', 'privacidade', 'assinar', 'gestao']);
+const RESERVED_SLUGS = new Set(['admin', 'register', 'tag', 'api', 'login', 'uploads', 'auth', 'esqueci-senha', 'redefinir-senha', 'confirmar-email', 'termos', 'privacidade', 'assinar', 'gestao']);
 const SLUG_REGEX = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
+const BLOCKED_MESSAGE = 'Esta conta está bloqueada. Escreva para contato@adapterco.com.br.';
 
 // Collation case-insensitive: encontra "Joao@X.com" ao buscar "joao@x.com".
 // Necessário porque contas antigas podem ter email salvo com maiúsculas.
@@ -88,6 +89,7 @@ module.exports = {
   normalizeBrPhone,
   validateShipping,
   MIN_PASSWORD_LENGTH,
+  BLOCKED_MESSAGE,
   EMAIL_COLLATION,
   normalizeEmail,
   isValidEmail,

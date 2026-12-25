@@ -41,15 +41,17 @@ export default function Terms() {
 
       <H2>5. Tags NFC e QR Codes</H2>
       <UL>
-        <li>As tags e QR Codes usam um endereço permanente vinculado à sua conta, que continua funcionando mesmo se você alterar o link do perfil.</li>
+        <li>As tags e QR Codes usam um endereço permanente vinculado à sua conta, que continua funcionando mesmo se você alterar o link do perfil (cardápios e vitrines, enquanto a assinatura estiver em dia).</li>
         <li>O funcionamento da leitura depende do aparelho do visitante (NFC ativado ou câmera).</li>
         <li>Gravar ou bloquear tags é feito por sua conta e risco; o bloqueio contra regravação é permanente.</li>
       </UL>
 
       <H2>6. Planos e pagamento do serviço</H2>
       <UL>
-        <li>Alguns recursos podem ser oferecidos em planos pagos, com preços e condições informados no momento da contratação.</li>
-        <li>Se um plano pago não for renovado, a conta passa para o plano gratuito: recursos pagos ficam indisponíveis, mas o link, o QR Code e as tags continuam abrindo o perfil.</li>
+        <li>Cardápios e vitrines funcionam por assinatura mensal, com preço e limite de produtos informados no momento da contratação. Cartões de visita e perfis de pet não têm mensalidade.</li>
+        <li>No cartão de crédito, a renovação é automática. No Pix, cada mês é pago pelo painel antes do vencimento.</li>
+        <li>Você pode cancelar a renovação automática a qualquer momento na aba Plano do painel. O perfil continua no ar até o fim do período já pago.</li>
+        <li>Se a assinatura não for renovada, o perfil sai do ar: o link, o QR Code e as tags deixam de mostrá-lo até o pagamento ser regularizado. Se a cobrança no cartão falhar, há 3 dias de tolerância. O painel continua acessível para você pagar.</li>
         <li>Valores pagos não são reembolsáveis após o período contratado ter sido iniciado, salvo quando exigido pelo Código de Defesa do Consumidor.</li>
       </UL>
 
@@ -61,7 +63,7 @@ export default function Terms() {
 
       <H2>8. Encerramento</H2>
       <p>
-        Você pode solicitar a exclusão da sua conta a qualquer momento pelo e-mail {COMPANY.email}. Podemos encerrar ou
+        Você pode solicitar a exclusão da sua conta a qualquer momento pelo e-mail {COMPANY.email}. A exclusão apaga o perfil, as fotos, a lista de clientes e as estatísticas, e não pode ser desfeita. Podemos encerrar ou
         suspender contas em caso de violação destes termos, com aviso prévio sempre que possível.
       </p>
 

@@ -43,7 +43,7 @@ exports.register = async (req, res) => {
     if (!digits || typeof slug !== 'string') return res.status(204).end();
 
     const store = await User.findOne({ slug: slug.toLowerCase().slice(0, 64) })
-      .select('id profileType signupSource subscription orderSettings.loyalty').lean();
+      .select('id profileType signupSource subscription blockedAt orderSettings.loyalty').lean();
     if (!store || !['menu', 'storefront'].includes(store.profileType) || !isProfileOnline(store)) {
       return res.status(204).end();
     }
