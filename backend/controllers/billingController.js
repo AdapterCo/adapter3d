@@ -11,8 +11,6 @@ const {
 } = require('../utils/validation');
 const { slugTakenByTag } = require('../utils/tagSlug');
 
-const PLAN_LABEL = { menu: 'Cardápio digital', storefront: 'Vitrine digital' };
-
 const signToken = (user) => jwt.sign({ user: { id: user.id, slug: user.slug, v: user.tokenVersion || 0 } }, process.env.JWT_SECRET, { expiresIn: '7d' });
 const publicUser = (u) => ({ id: u.id, slug: u.slug, email: u.email, name: u.name, profileType: u.profileType });
 const appUrl = () => (process.env.APP_URL || '').replace(/\/$/, '');
@@ -29,7 +27,11 @@ exports.prices = (req, res) => {
   });
 };
 
-const planReason = (user, tier) => `${PLAN_LABEL[user.profileType] || 'Assinatura'} Adapter Cards (até ${tier} produtos) - ${user.slug}`;
+// Descrição que o cliente vê no Mercado Pago. O limite da API é 60 caracteres
+// (acima disso a assinatura é recusada): com o maior link (32) e o plano de 100
+// dá exatamente 60. O corte cobre links antigos fora do padrão.
+const MAX_REASON = 60;
+const planReason = (user, tier) => `Adapter Cards (${tier} itens) - ${user.slug}`.slice(0, MAX_REASON);
 
 // Cria a assinatura (preapproval pendente) no Mercado Pago e devolve o link de pagamento.
 async function startSubscription(user, tier = productLimit(user)) {
