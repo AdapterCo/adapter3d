@@ -264,11 +264,12 @@ exports.settlePayment = settlePayment;
 
 // POST /api/billing/checkout/check — confere o cadastro antes da tela de
 // pagamento, para ninguém preencher o cartão e só então saber que o link existe.
+// publicKey: identifica a loja no formulário de cartão do Mercado Pago; vazia = só Pix.
 exports.signupCheck = async (req, res) => {
   try {
     if (!mp.isConfigured()) throw fail(503, 'Assinaturas indisponíveis no momento. Tente mais tarde.');
     const { amount } = await readSignup(req.body || {});
-    res.json({ amount });
+    res.json({ amount, publicKey: mp.publicKey() });
   } catch (err) {
     sendError(res, err, 'conferência do cadastro');
   }

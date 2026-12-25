@@ -33,6 +33,7 @@ export default function Subscribe() {
   // 'form' -> 'pay' -> 'done' | 'review' (cartão em análise) | 'login'
   const [step, setStep] = useState('form');
   const [autoRenew, setAutoRenew] = useState(false);
+  const [publicKey, setPublicKey] = useState('');
   const [tier, setTier] = useState(Number(params.get('plano')) || 30);
 
   // Planos à venda para o tipo escolhido: [{ tier, price }]. Se o plano marcado
@@ -90,7 +91,8 @@ export default function Subscribe() {
     if (f.password.length < 8) return setError('A senha precisa ter pelo menos 8 caracteres.');
     setLoading(true);
     try {
-      await api.post('/billing/checkout/check', payload());
+      const { data } = await api.post('/billing/checkout/check', payload());
+      setPublicKey(data.publicKey || '');
       setStep('pay');
       window.scrollTo(0, 0);
     } catch (err) {
@@ -126,7 +128,7 @@ export default function Subscribe() {
           </div>
           <PaymentPanel
             amount={chosen?.price}
-            publicKey={prices?.publicKey}
+            publicKey={publicKey}
             createPix={() => api.post('/billing/checkout/pix', payload()).then(r => r.data)}
             checkPix={(p) => api.post(`/billing/checkout/${p.checkoutId}/status`, { key: p.key }).then(r => r.data)}
             payCard={async (card) => {

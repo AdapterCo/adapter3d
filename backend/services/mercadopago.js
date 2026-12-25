@@ -33,7 +33,21 @@ function errorMessage(err) {
 }
 
 // Sem a public key não há como capturar o cartão: só o Pix fica disponível.
-const publicKey = () => process.env.MP_PUBLIC_KEY || '';
+// É a única chave que vai ao navegador, então só sai daqui se tiver o formato
+// exato de public key. O access token (secreto) também começa com APP_USR-, e
+// colado nesta variável por engano ele seria publicado.
+const PUBLIC_KEY_FORMAT = /^(APP_USR|TEST)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const publicKey = () => {
+  const key = (process.env.MP_PUBLIC_KEY || '').trim();
+  return PUBLIC_KEY_FORMAT.test(key) ? key : '';
+};
+
+// Aviso no boot, sem mostrar o valor.
+function warnPublicKey() {
+  if ((process.env.MP_PUBLIC_KEY || '').trim() && !publicKey()) {
+    console.error('ERRO: MP_PUBLIC_KEY não é uma Public Key (pode ser o Access Token, que é secreto). O valor foi bloqueado e o cartão fica desativado até a correção.');
+  }
+}
 
 // Webhook por pagamento: funciona mesmo se a aplicação do Mercado Pago for
 // usada por outro projeto. A API só aceita endereço público (https).
@@ -139,7 +153,7 @@ function validateWebhookSignature({ xSignature, xRequestId, dataId }) {
 const isNotFound = (err) => err?.status === 404 || err?.name === 'MPNotFoundError';
 
 module.exports = {
-  isConfigured, publicKey, errorMessage, isNotFound,
+  isConfigured, publicKey, warnPublicKey, errorMessage, isNotFound,
   createPixPayment, createCardPayment, createCardSubscription, getSubscription, cancelSubscription, updateSubscriptionAmount, getAuthorizedPayment, getPayment, getChargeback,
   validateWebhookSignature
 };

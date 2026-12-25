@@ -23,6 +23,7 @@ for (const key of REQUIRED_ENV) {
 }
 // A chave de admin dá acesso total ao /gestao e é testável pela internet:
 // curta demais pode ser adivinhada. Não derruba o servidor, só avisa.
+require('./services/mercadopago').warnPublicKey();
 if (process.env.ADMIN_KEY.length < 32) {
   console.warn('AVISO: ADMIN_KEY tem menos de 32 caracteres. Gere uma chave forte, ex.: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"');
 }

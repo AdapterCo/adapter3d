@@ -15,8 +15,7 @@ exports.prices = (req, res) => {
     menu: planPrice('menu'),
     storefront: planPrice('storefront'),
     plans: { menu: planOptions('menu'), storefront: planOptions('storefront') },
-    available: mp.isConfigured(),
-    publicKey: mp.publicKey() // formulário de cartão; vazia = só Pix
+    available: mp.isConfigured()
   });
 };
 
