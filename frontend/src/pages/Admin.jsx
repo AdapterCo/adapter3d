@@ -251,6 +251,16 @@ export default function Admin() {
           </div>
         )}
 
+        {/* Cobrança no cartão falhou: ainda no ar, mas precisa resolver */}
+        {data.subscriptionState?.active && data.subscriptionState.cardFailed && (
+          <div className="mx-6 mt-4 rounded-lg border p-3 text-sm flex flex-wrap items-center justify-between gap-2 bg-amber-50 border-amber-200 text-amber-900">
+            <span>Não conseguimos renovar seu plano no cartão. Resolva para o perfil não sair do ar.</span>
+            <button onClick={() => setActiveTab('plan')} className="px-3 py-1.5 rounded-md bg-white border font-medium hover:bg-gray-50">
+              Ver plano e pagar
+            </button>
+          </div>
+        )}
+
         {dirty && (
           <div className="sticky top-[73px] z-10 mx-6 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2" role="status">
             <span>Você tem alterações não salvas.</span>

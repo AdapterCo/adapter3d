@@ -1,6 +1,7 @@
 // Rate limiter em memória por IP (janela fixa). Suficiente para uma única
 // instância do backend; se escalar para várias réplicas, trocar por Redis.
-// Depende de `app.set('trust proxy', 1)` para req.ip ser o IP real (Traefik).
+// O visitante é identificado por utils/clientKey (Traefik + Cloudflare).
+const clientKey = require('../utils/clientKey');
 
 module.exports = function rateLimit({ windowMs, max, message }) {
   const hits = new Map(); // ip -> { count, resetAt }
@@ -16,7 +17,7 @@ module.exports = function rateLimit({ windowMs, max, message }) {
 
   return function (req, res, next) {
     const now = Date.now();
-    const ip = req.ip || 'unknown';
+    const ip = clientKey(req);
     let entry = hits.get(ip);
     if (!entry || entry.resetAt <= now) {
       entry = { count: 0, resetAt: now + windowMs };

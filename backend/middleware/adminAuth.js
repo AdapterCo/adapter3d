@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const clientKey = require('../utils/clientKey');
 
 // Proteção das rotas /api/admin/* por chave estática (X-Admin-Key).
 //
@@ -26,7 +27,7 @@ function keyMatches(provided) {
 
 module.exports = function adminAuth(req, res, next) {
   const now = Date.now();
-  const ip = req.ip || 'unknown';
+  const ip = clientKey(req);
   let entry = fails.get(ip);
   if (entry && entry.resetAt <= now) { fails.delete(ip); entry = null; }
 

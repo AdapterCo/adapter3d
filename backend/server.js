@@ -54,18 +54,33 @@ if (PROXY_SECRET) {
   console.warn('AVISO: PROXY_SECRET não definido. Contêineres na rede traefik9 podem falsificar o IP (X-Forwarded-For) e burlar os limites por IP.');
 }
 app.use(cors());
+// O painel salva o perfil inteiro de uma vez: um cardápio de 100 produtos com
+// descrição e adicionais passa do limite padrão (100 KB), que vale para o resto.
+app.use('/api/users', express.json({ limit: '3mb' }));
 app.use(express.json());
 
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/digitalcard')
-.then(() => {
+// Conecta ao MongoDB. Se o banco ainda não estiver no ar (ex.: a VPS acabou de
+// reiniciar), tenta de novo até conseguir. Depois da primeira conexão, o próprio
+// driver reconecta sozinho.
+const DB_RETRY_MS = 5000;
+async function connectDb() {
+  for (;;) {
+    try {
+      await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/digitalcard');
+      break;
+    } catch (err) {
+      console.error(`MongoDB fora do ar, nova tentativa em ${DB_RETRY_MS / 1000}s:`, err.message);
+      await mongoose.disconnect().catch(() => {});
+      await new Promise(resolve => setTimeout(resolve, DB_RETRY_MS));
+    }
+  }
   console.log('MongoDB connected');
   // Resumo mensal por e-mail (verifica de hora em hora; envia no dia 1 após 9h).
   require('./services/monthlyReport').startMonthlyReportScheduler();
   // Aviso de vencimento para quem paga por Pix (de hora em hora, após 9h).
   require('./services/renewalReminder').startRenewalReminderScheduler();
-})
-.catch(err => console.log('MongoDB connection error:', err));
+}
+connectDb().catch(err => console.error('Falha ao iniciar os serviços do banco:', err));
 
 // Saúde do serviço (monitor de disponibilidade, ex.: UptimeRobot).
 // 200 = API e banco no ar; 503 = banco desconectado.
@@ -76,6 +91,17 @@ app.get('/api/health', (req, res) => {
 
 // Routes
 app.use('/api', apiRoutes);
+
+// Erro antes de chegar à rota (corpo grande demais ou malformado): responde em
+// JSON, para o painel mostrar o motivo em vez de uma página de erro.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error(`erro em ${req.method} ${req.path}:`, err);
+  const message = status === 413 ? 'Conteúdo grande demais para salvar de uma vez. Reduza textos ou adicionais.'
+    : status === 500 ? 'Erro no servidor' : 'Requisição inválida.';
+  res.status(status).json({ message });
+});
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

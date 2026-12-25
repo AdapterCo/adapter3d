@@ -2,7 +2,9 @@ const User = require('../models/User');
 const BillingEvent = require('../models/BillingEvent');
 const mp = require('../services/mercadopago');
 const { isPaidType, subscriptionState, planPrice, planOptions, normalizeTier, productLimit } = require('../utils/plans');
-const { plainPayments, hasLiveSubscription, coverageFrom, creditPayment } = require('../services/subscriptionPayments');
+const {
+  plainPayments, hasLiveSubscription, coverageFrom, changeSubscription, creditPayment, withoutPayment, markCardFailed
+} = require('../services/subscriptionPayments');
 const { settlePayment, renewalWindowOpen, planReason } = require('./checkoutController');
 
 // GET /api/billing/prices — preços exibidos na página de assinatura.
@@ -24,8 +26,8 @@ exports.me = async (req, res) => {
     const user = await User.findOne({ id: req.user.id }).select('profileType signupSource subscription shipping slug products._id');
     if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
     const state = subscriptionState(user);
-    // Cartão recusado e mês vencido: precisa pagar de novo, com Pix ou cartão.
-    const hasSubscription = state.active && hasLiveSubscription(user);
+    // Cartão recusado ou mês vencido: precisa pagar de novo, com Pix ou cartão.
+    const hasSubscription = state.active && hasLiveSubscription(user) && !state.cardFailed;
 
     res.json({
       ...state,
@@ -35,6 +37,7 @@ exports.me = async (req, res) => {
       productCount: (user.products || []).length,
       plans: isPaidType(user.profileType) ? planOptions(user.profileType) : [],
       hasSubscription,
+      canCancel: hasLiveSubscription(user), // também com o cartão recusado
       canPay: isPaidType(user.profileType) && !hasSubscription && mp.isConfigured(),
       canPayPix: isPaidType(user.profileType) && !hasSubscription && renewalWindowOpen(state),
       publicKey: mp.publicKey(),
@@ -104,7 +107,7 @@ exports.cancel = async (req, res) => {
       return res.status(400).json({ message: 'Não há assinatura ativa para cancelar.' });
     }
     await mp.cancelSubscription(user.subscription.subscriptionId);
-    await User.updateOne({ _id: user._id }, { $set: { 'subscription.status': 'canceled', 'subscription.invoiceUrl': '' } });
+    await changeSubscription(user._id, () => ({ 'subscription.status': 'canceled', 'subscription.invoiceUrl': '' }));
     const until = user.subscription.activeUntil;
     res.json({ message: until && until > new Date()
       ? `Assinatura cancelada. Seu perfil fica no ar até ${until.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`
@@ -126,16 +129,8 @@ async function revokePayment(paymentId, reason) {
     console.warn(`webhook: estorno/contestação do pagamento ${paymentId} sem assinatura correspondente`);
     return null;
   }
-  const payments = plainPayments(user);
-  const entry = payments.find(p => p.paymentId === paymentId);
-  if (entry.revokedAt) return user.id; // já desfeito antes
-  entry.revokedAt = new Date();
-  entry.revokeReason = reason;
-
-  const now = new Date();
-  const remaining = coverageFrom(payments);
-  // Sem outro mês pago válido: vencimento no passado = fora do ar imediatamente.
-  const activeUntil = remaining && remaining > now ? remaining : new Date(now.getTime() - 1000);
+  const isRevoked = (u) => Boolean(plainPayments(u).find(p => p.paymentId === paymentId)?.revokedAt);
+  if (isRevoked(user)) return user.id; // já desfeito antes
 
   // Sem novas cobranças depois de um estorno.
   if (user.subscription.subscriptionId && user.subscription.status !== 'canceled') {
@@ -146,14 +141,19 @@ async function revokePayment(paymentId, reason) {
     }
   }
 
-  await User.updateOne({ _id: user._id }, {
-    $set: {
+  await changeSubscription(user._id, (fresh) => {
+    if (isRevoked(fresh)) return null;
+    const now = new Date();
+    const payments = withoutPayment(plainPayments(fresh), paymentId, reason, now);
+    const remaining = coverageFrom(payments);
+    return {
       'subscription.payments': payments,
-      'subscription.activeUntil': activeUntil,
+      // Sem outro mês pago válido: vencimento no passado = fora do ar imediatamente.
+      'subscription.activeUntil': remaining && remaining > now ? remaining : new Date(now.getTime() - 1000),
       'subscription.status': 'canceled',
       'subscription.invoiceUrl': '',
-      'subscription.refundedAt': entry.revokedAt
-    }
+      'subscription.refundedAt': now
+    };
   });
   console.warn(`${reason === 'charged_back' ? 'Contestação' : 'Estorno'} do pagamento ${paymentId}: conta ${user.id} com assinatura cancelada`);
   return user.id;
@@ -196,6 +196,13 @@ exports.webhook = async (req, res) => {
         }
       } else if (REVOKED_STATUSES.has(payStatus) && inv.payment?.id) {
         userId = await revokePayment(String(inv.payment.id), payStatus);
+      } else if (payStatus === 'rejected' && inv.preapproval_id) {
+        // Cartão recusado: o Mercado Pago ainda tenta de novo, mas o lojista já é avisado.
+        const user = await User.findOne({ 'subscription.subscriptionId': inv.preapproval_id }).select('subscription id');
+        if (user) {
+          userId = user.id;
+          await markCardFailed(user, inv.preapproval_id);
+        }
       }
     } else if (type === 'payment') {
       // Pix ou cartão pagos dentro do site, e estornos. A aprovação das

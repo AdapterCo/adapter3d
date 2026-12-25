@@ -1,11 +1,11 @@
 const User = require('../models/User');
 const mailer = require('./mailer');
-const { PAID_TYPES, todayInBrazil, planPrice, productLimit } = require('../utils/plans');
-const { hasLiveSubscription } = require('./subscriptionPayments');
+const { PAID_TYPES, todayInBrazil, planPrice, productLimit, hasLiveSubscription, graceEnd } = require('../utils/plans');
 
 // Quem paga por Pix não renova sozinho: avisa por e-mail 3 dias antes, no dia
-// do vencimento e quando o perfil sai do ar. Não avisa quem tem renovação no
-// cartão, quem cancelou nem contas que nunca pagaram (cortesia, legado).
+// do vencimento e quando o perfil sai do ar. Quem renova no cartão só recebe
+// aviso se a cobrança falhar e quando o perfil sai do ar. Não avisa quem
+// cancelou nem contas que nunca pagaram (cortesia, legado).
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -21,11 +21,29 @@ function stageOf(activeUntil, now) {
   return left < 4 * DAY ? 'before' : null;
 }
 
+// Renovação no cartão: 'card_failed' (cobrança falhou, ainda no ar) |
+// 'card_expired' (saiu do ar há até 2 dias) | null
+function cardStageOf(user, now) {
+  const until = new Date(user.subscription.activeUntil).getTime();
+  const end = graceEnd(user)?.getTime() ?? until;
+  const t = now.getTime();
+  if (t > end) return t < end + 2 * DAY ? 'card_expired' : null;
+  return t > until || user.subscription.cardFailedAt ? 'card_failed' : null;
+}
+
+const fmtDate = (d) => todayInBrazil(new Date(d)).split('-').reverse().join('/');
+
 function buildEmail(user, stage) {
-  const [y, m, d] = todayInBrazil(new Date(user.subscription.activeUntil)).split('-');
-  const date = `${d}/${m}/${y}`;
+  const date = fmtDate(user.subscription.activeUntil);
   const price = brl(planPrice(user.profileType, productLimit(user)));
   const panel = `${(process.env.APP_URL || '').replace(/\/$/, '')}/admin`;
+  if (stage === 'card_failed' || stage === 'card_expired') {
+    const end = fmtDate(graceEnd(user) || user.subscription.activeUntil);
+    const [subject, first] = stage === 'card_failed'
+      ? ['Não conseguimos renovar seu plano no cartão', `A cobrança de ${price} do plano de ${user.name} não foi aprovada no cartão. Seu perfil continua no ar até ${end}. O Mercado Pago pode tentar cobrar de novo, mas para garantir pague com Pix ou cadastre outro cartão antes dessa data.`]
+      : ['Seu perfil saiu do ar', `A renovação do plano de ${user.name} no cartão não foi aprovada e o perfil está fora do ar. Ele volta assim que o pagamento for confirmado, com tudo o que você já montou.`];
+    return { subject, text: `${first}\n\nPara pagar com Pix ou trocar o cartão, entre no painel, na aba Plano: ${panel}\n\nSe você já resolveu, desconsidere este aviso.` };
+  }
   const [subject, first] = {
     before: [`Seu plano vence em ${date}`, `O plano de ${user.name} vence em ${date}. Renove para o perfil continuar no ar. Você não perde os dias que faltam.`],
     today: ['Seu plano vence hoje', `O plano de ${user.name} vence hoje. Renove para o perfil não sair do ar.`],
@@ -43,14 +61,15 @@ async function runRenewalReminders(now = new Date()) {
   const users = await User.find({
     profileType: { $in: PAID_TYPES },
     'subscription.status': 'active',
-    'subscription.payments.0': { $exists: true },
-    'subscription.activeUntil': { $gt: new Date(now.getTime() - 2 * DAY), $lt: new Date(now.getTime() + 4 * DAY) }
+    $or: [{ 'subscription.payments.0': { $exists: true } }, { 'subscription.subscriptionId': { $gt: '' } }],
+    // 5 dias: até 3 de tolerância do cartão + 2 do aviso de que saiu do ar.
+    'subscription.activeUntil': { $gt: new Date(now.getTime() - 5 * DAY), $lt: new Date(now.getTime() + 4 * DAY) }
   }).select('id email name profileType subscription reports').lean();
 
   let sent = 0;
   for (const u of users) {
-    const stage = stageOf(u.subscription.activeUntil, now);
-    if (!stage || hasLiveSubscription(u)) continue;
+    const stage = hasLiveSubscription(u) ? cardStageOf(u, now) : stageOf(u.subscription.activeUntil, now);
+    if (!stage) continue;
     // Marca antes de enviar: um aviso por etapa de cada vencimento.
     const mark = `${todayInBrazil(new Date(u.subscription.activeUntil))}:${stage}`;
     const claimed = await User.updateOne({ _id: u._id, 'reports.lastRenewalNotice': { $ne: mark } }, { $set: { 'reports.lastRenewalNotice': mark } });

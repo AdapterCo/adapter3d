@@ -8,6 +8,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 
 
 const STATUS = {
   active: { label: 'Ativa', cls: 'bg-green-100 text-green-800', icon: CheckCircle2 },
+  cardFailed: { label: 'Cobrança não aprovada', cls: 'bg-amber-100 text-amber-800', icon: AlertTriangle },
   legacy: { label: 'Conta antiga (sem cobrança)', cls: 'bg-blue-100 text-blue-800', icon: CheckCircle2 },
   pending: { label: 'Aguardando pagamento', cls: 'bg-amber-100 text-amber-800', icon: Clock },
   expired: { label: 'Vencida', cls: 'bg-red-100 text-red-800', icon: AlertTriangle },
@@ -32,8 +33,10 @@ export default function PlanTab({ onServerUpdate }) {
       const res = await api.get('/billing/me');
       setInfo(res.data);
       setError('');
+      return res.data;
     } catch (err) {
       setError(err.response?.data?.message || 'Erro ao carregar o plano.');
+      return null;
     } finally {
       setLoading(false);
     }
@@ -46,8 +49,9 @@ export default function PlanTab({ onServerUpdate }) {
   const paid = async (tier, message) => {
     setPayTier(null);
     setMsg(message || 'Pagamento confirmado! Seu perfil está no ar.');
-    onServerUpdate?.({ productLimit: tier });
-    await load();
+    const fresh = await load();
+    // Atualiza também o aviso "fora do ar" no topo do painel.
+    onServerUpdate?.({ productLimit: fresh?.tier ?? tier, ...(fresh ? { subscriptionState: fresh } : {}) });
   };
 
   const cancel = async () => {
@@ -90,12 +94,12 @@ export default function PlanTab({ onServerUpdate }) {
   if (!info) return <p className="text-red-600">{error}</p>;
   if (!info.required) return <p className="text-gray-600">Este tipo de perfil não tem mensalidade.</p>;
 
-  const st = STATUS[info.status] || STATUS.pending;
+  const st = info.cardFailed ? STATUS.cardFailed : STATUS[info.status] || STATUS.pending;
   const online = info.status === 'active' || info.status === 'legacy';
   const pay = payTier === null ? null : info.plans.find(p => p.tier === payTier) || { tier: info.tier, price: info.price };
   const upgrading = pay && pay.tier > info.tier;
   // Mês já pago: cadastrar o cartão só liga a renovação, sem cobrar agora.
-  const cardChargesNow = pay && (upgrading || info.status !== 'active');
+  const cardChargesNow = pay && (upgrading || info.status !== 'active' || info.graceUntil);
 
   return (
     <div className="space-y-6 max-w-xl">
@@ -109,7 +113,12 @@ export default function PlanTab({ onServerUpdate }) {
           {info.price && <span className="text-gray-700"><strong>{brl(info.price)}</strong>/mês</span>}
         </div>
 
-        {info.status === 'active' && (
+        {info.cardFailed && (
+          <p className="text-sm text-amber-800">
+            Não conseguimos renovar no cartão. Seu perfil fica no ar até <strong>{fmtDate(info.onlineUntil)}</strong>. Pague com Pix ou cadastre outro cartão para não sair do ar.
+          </p>
+        )}
+        {info.status === 'active' && !info.cardFailed && (
           <p className="text-sm text-gray-600">
             {info.canceled ? 'Renovação cancelada. ' : ''}Seu perfil está no ar até <strong>{fmtDate(info.activeUntil)}</strong>
             {info.hasSubscription ? ' e renova automaticamente no cartão.' : info.canceled ? '.' : '. Renove antes para não sair do ar.'}
@@ -122,8 +131,8 @@ export default function PlanTab({ onServerUpdate }) {
 
         {info.canPay && !pay && (
           <button onClick={() => { setError(''); setMsg(''); setPayTier(info.tier); }}
-            className={`w-full py-3 rounded-lg font-semibold ${online ? 'border text-gray-800 hover:bg-gray-50' : 'bg-green-600 hover:bg-green-700 text-white'}`}>
-            {info.status === 'legacy' ? 'Assinar agora' : !online ? `Pagar ${brl(info.price)} e voltar ao ar` : info.canPayPix ? 'Renovar com Pix ou cartão' : 'Ativar renovação no cartão'}
+            className={`w-full py-3 rounded-lg font-semibold ${online && !info.cardFailed ? 'border text-gray-800 hover:bg-gray-50' : 'bg-green-600 hover:bg-green-700 text-white'}`}>
+            {info.status === 'legacy' ? 'Assinar agora' : info.cardFailed ? 'Pagar com Pix ou trocar o cartão' : !online ? `Pagar ${brl(info.price)} e voltar ao ar` : info.canPayPix ? 'Renovar com Pix ou cartão' : 'Ativar renovação no cartão'}
           </button>
         )}
 
@@ -158,7 +167,7 @@ export default function PlanTab({ onServerUpdate }) {
           </div>
         )}
 
-        {info.hasSubscription && (
+        {info.canCancel && (
           <button onClick={cancel} disabled={busy} className="text-sm text-red-600 hover:underline disabled:opacity-60">
             Cancelar renovação automática
           </button>

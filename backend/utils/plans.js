@@ -2,9 +2,12 @@
 //
 // - Só cardápio (menu) e vitrine (storefront) têm mensalidade. Cartão de
 //   visita e pet são venda única da tag e ficam sempre no ar.
-// - Não há plano grátis, teste nem carência: o perfil fica no ar enquanto a
-//   assinatura estiver paga (subscription.activeUntil no futuro). Vencida ou
-//   ainda não paga, o perfil público mostra "temporariamente indisponível".
+// - Não há plano grátis nem teste: o perfil fica no ar enquanto a assinatura
+//   estiver paga (subscription.activeUntil no futuro). Vencida ou ainda não
+//   paga, o perfil público mostra "temporariamente indisponível".
+// - Quem renova no cartão tem CARD_GRACE_DAYS dias de tolerância se a cobrança
+//   falhar: dá tempo de o Mercado Pago tentar de novo ou de pagar com Pix. Os
+//   dias de tolerância contam no mês seguinte (não são de graça).
 // - Contas de cardápio/vitrine criadas pela tag ANTES das assinaturas
 //   (sem nenhuma assinatura registrada) são "legado": continuam no ar até o
 //   administrador definir uma data no painel /gestao.
@@ -21,7 +24,24 @@ function isLegacy(user) {
     && !s.activeUntil;
 }
 
-// Situação da assinatura. status:
+const CARD_GRACE_DAYS = 3;
+const DAY = 24 * 60 * 60 * 1000;
+
+// Assinatura no cartão que ainda gera cobranças no Mercado Pago.
+const hasLiveSubscription = (user) => Boolean(user.subscription?.subscriptionId) && user.subscription.status !== 'canceled';
+
+// Até quando vale a tolerância, ou null. Só para o vencimento de um mês pago:
+// data definida à mão no /gestao (ex.: para tirar do ar) vale como está.
+function graceEnd(user) {
+  const s = user.subscription || {};
+  if (!s.activeUntil || !hasLiveSubscription(user)) return null;
+  const until = new Date(s.activeUntil).getTime();
+  const paid = (s.payments || []).some(p => !p.revokedAt && p.coveredUntil && new Date(p.coveredUntil).getTime() === until);
+  return paid ? new Date(until + CARD_GRACE_DAYS * DAY) : null;
+}
+
+// Situação da assinatura. graceUntil: vencida, mas ainda no ar pela tolerância.
+// cardFailed: a cobrança no cartão falhou, o lojista precisa agir. status:
 //   'not_required' (tipo sem mensalidade) | 'legacy' | 'active' |
 //   'pending' (aguardando o primeiro pagamento) | 'expired' (vencida) |
 //   'canceled' (cancelada e já vencida)
@@ -31,8 +51,16 @@ function subscriptionState(user, now = new Date()) {
 
   const s = user.subscription || {};
   const until = s.activeUntil ? new Date(s.activeUntil) : null;
+  const grace = graceEnd(user);
   if (until && now <= until) {
-    return { required: true, active: true, status: 'active', activeUntil: until, canceled: s.status === 'canceled' };
+    const cardFailed = hasLiveSubscription(user) && Boolean(s.cardFailedAt);
+    return {
+      required: true, active: true, status: 'active', activeUntil: until, canceled: s.status === 'canceled',
+      graceUntil: null, cardFailed, onlineUntil: (cardFailed && grace) || until
+    };
+  }
+  if (grace && now <= grace) {
+    return { required: true, active: true, status: 'active', activeUntil: until, canceled: false, graceUntil: grace, cardFailed: true, onlineUntil: grace };
   }
   if (s.status === 'canceled') return { required: true, active: false, status: 'canceled', activeUntil: until };
   if (!until) return { required: true, active: false, status: 'pending', activeUntil: null };
@@ -88,6 +116,6 @@ const planOptions = (profileType) => PLAN_TIERS
 const productLimit = (user) => normalizeTier(user?.subscription?.tier);
 
 module.exports = {
-  PAID_TYPES, isPaidType, isLegacy, subscriptionState, isProfileOnline, endOfDayPlusMonths, todayInBrazil,
+  PAID_TYPES, isPaidType, hasLiveSubscription, graceEnd, isLegacy, subscriptionState, isProfileOnline, endOfDayPlusMonths, todayInBrazil,
   PLAN_TIERS, BASE_TIER, normalizeTier, planPrice, planOptions, productLimit
 };

@@ -10,21 +10,21 @@ export default function HealthTab({ data, setData }) {
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Alergias</label>
         <textarea
-          value={petVal('allergies')} onChange={(e) => setPet('allergies', e.target.value)} rows={2}
+          value={petVal('allergies')} onChange={(e) => setPet('allergies', e.target.value)} rows={2} maxLength={1000}
           className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
         />
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Medicações de uso contínuo</label>
         <textarea
-          value={petVal('medications')} onChange={(e) => setPet('medications', e.target.value)} rows={2}
+          value={petVal('medications')} onChange={(e) => setPet('medications', e.target.value)} rows={2} maxLength={1000}
           className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
         />
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Condições / doenças crônicas</label>
         <textarea
-          value={petVal('conditions')} onChange={(e) => setPet('conditions', e.target.value)} rows={2}
+          value={petVal('conditions')} onChange={(e) => setPet('conditions', e.target.value)} rows={2} maxLength={1000}
           className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
         />
       </div>

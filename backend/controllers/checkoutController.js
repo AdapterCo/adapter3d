@@ -177,7 +177,7 @@ async function createAccount(p, pay) {
       // credita o mês lá, mas não entrega login a este navegador.
       // Marca antes de creditar: se cair aqui, a retomada continua sabendo disso.
       await PendingSignup.updateOne({ _id: p._id }, { $set: { merged: true } });
-      if (isPaidType(existing.profileType)) await creditPayment(existing, { paymentId, chargeDate });
+      if (isPaidType(existing.profileType)) await creditPayment(existing, { paymentId, chargeDate, minTier: d.tier });
       else console.error(`pagamento ${paymentId}: e-mail já tem conta sem mensalidade (${existing.id}). Estorne no Mercado Pago.`);
       return { user: existing, merged: true };
     }
@@ -400,7 +400,7 @@ async function readRenewal(req) {
   const count = (user.products || []).length;
   if (count > tier) throw fail(400, `Você tem ${count} produtos. Remova ${count - tier} para assinar o plano de até ${tier}.`);
   const state = subscriptionState(user);
-  if (state.active && hasLiveSubscription(user)) throw fail(400, 'Sua assinatura já renova sozinha no cartão.');
+  if (state.active && hasLiveSubscription(user) && !state.cardFailed) throw fail(400, 'Sua assinatura já renova sozinha no cartão.');
   return { user, tier, amount, state, upgrade: tier > current };
 }
 
@@ -456,7 +456,7 @@ exports.renewCard = async (req, res) => {
     const card = readCard(req.body?.card);
     const { user, tier, amount, state, upgrade } = await readRenewal(req);
 
-    if (upgrade || !state.active || !state.activeUntil) {
+    if (upgrade || !state.active || !state.activeUntil || state.graceUntil) {
       const pay = await chargeCard({
         amount,
         description: planReason(user.slug, tier),

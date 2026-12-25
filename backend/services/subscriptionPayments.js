@@ -2,14 +2,11 @@
 // de pagamento. Usado pelo webhook e pelas telas de pagamento.
 const User = require('../models/User');
 const mp = require('./mercadopago');
-const { subscriptionState, endOfDayPlusMonths, todayInBrazil, normalizeTier } = require('../utils/plans');
+const { subscriptionState, hasLiveSubscription, endOfDayPlusMonths, todayInBrazil, normalizeTier } = require('../utils/plans');
 
 const MAX_PAYMENTS_KEPT = 24;
 
 const plainPayments = (user) => (user.subscription?.payments || []).map(p => (p.toObject ? p.toObject() : { ...p }));
-
-// Assinatura no cartão que ainda gera cobranças no Mercado Pago.
-const hasLiveSubscription = (user) => Boolean(user.subscription?.subscriptionId) && user.subscription.status !== 'canceled';
 
 // Fim do período coberto pelos pagamentos que não foram estornados.
 function coverageFrom(payments) {
@@ -19,32 +16,87 @@ function coverageFrom(payments) {
 
 const chargeDateOf = (pay) => todayInBrazil(new Date(pay.date_approved || pay.date_created || Date.now()));
 
-// Registra um pagamento aprovado e libera 1 mês. O mês conta a partir de
-// `from` (AAAA-MM-DD; padrão: a data da cobrança). Idempotente: o mesmo
-// pagamento nunca libera dois meses.
-async function creditPayment(user, { paymentId, invoiceId = '', chargeDate, from = chargeDate, set: extra = {} }) {
-  const payments = plainPayments(user);
-  if (payments.some(p => p.paymentId === paymentId)) return;
-  payments.push({ paymentId, invoiceId, chargeDate, coveredUntil: endOfDayPlusMonths(from, 1), revokedAt: null, revokeReason: '' });
-  const kept = payments.slice(-MAX_PAYMENTS_KEPT);
-  const fromPayments = coverageFrom(kept);
-  const current = user.subscription.activeUntil;
-  const activeUntil = current && fromPayments && current > fromPayments ? current : fromPayments;
-  const set = {
-    'subscription.payments': kept,
-    'subscription.activeUntil': activeUntil,
-    'subscription.status': user.subscription.status === 'canceled' ? 'canceled' : 'active',
-    'subscription.invoiceUrl': ''
-  };
-  // Plano maior escolhido na assinatura: passa a valer com o pagamento aprovado.
-  if (user.subscription.pendingTier) {
-    set['subscription.tier'] = user.subscription.pendingTier;
-    set['subscription.pendingTier'] = null;
+// Muda a assinatura sem perder gravações simultâneas (webhook e tela, ou dois
+// pagamentos juntos): lê, calcula e só grava se ninguém gravou no meio; senão
+// refaz com os dados novos. `compute` devolve os campos do $set, ou null se não
+// há o que mudar. Retorna true se gravou.
+async function changeSubscription(_id, compute) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const user = await User.findOne({ _id }).select('id profileType signupSource subscription');
+    const set = user && compute(user);
+    if (!set) return false;
+    const rev = user.subscription.rev || 0;
+    const res = await User.updateOne(
+      { _id, 'subscription.rev': rev || { $in: [0, null] } }, // null: conta anterior ao campo
+      { $set: { ...set, 'subscription.rev': rev + 1 } }
+    );
+    if (res.modifiedCount) return true;
   }
-  await User.updateOne(
-    { _id: user._id, 'subscription.payments.paymentId': { $ne: paymentId } },
-    { $set: { ...set, ...extra } }
-  );
+  throw new Error(`assinatura da conta ${_id} em uso por outra gravação`);
+}
+
+// Dia em que começa o mês de um pagamento novo. Quem paga antes de vencer (ou
+// paga duas vezes) não perde dias; quem paga na tolerância conta do vencimento.
+function monthStart(user, chargeDate) {
+  const until = user.subscription.activeUntil;
+  if (!until) return chargeDate;
+  const untilDay = todayInBrazil(new Date(until));
+  return untilDay >= chargeDate || subscriptionState(user).graceUntil ? untilDay : chargeDate;
+}
+
+// Registra um pagamento aprovado e libera 1 mês. Idempotente: o mesmo
+// pagamento nunca libera dois meses. `minTier`: sobe o plano se for menor.
+async function creditPayment(user, { paymentId, invoiceId = '', chargeDate, minTier = 0, set: extra = {} }) {
+  await changeSubscription(user._id, (fresh) => {
+    const payments = plainPayments(fresh);
+    if (payments.some(p => p.paymentId === paymentId)) return null;
+    payments.push({ paymentId, invoiceId, chargeDate, coveredUntil: endOfDayPlusMonths(monthStart(fresh, chargeDate), 1), revokedAt: null, revokeReason: '' });
+    const kept = payments.slice(-MAX_PAYMENTS_KEPT);
+    const fromPayments = coverageFrom(kept);
+    const current = fresh.subscription.activeUntil;
+    const set = {
+      'subscription.payments': kept,
+      'subscription.activeUntil': current && fromPayments && current > fromPayments ? current : fromPayments,
+      'subscription.status': fresh.subscription.status === 'canceled' ? 'canceled' : 'active',
+      'subscription.invoiceUrl': '',
+      'subscription.cardFailedAt': null
+    };
+    // Plano maior escolhido na assinatura: passa a valer com o pagamento aprovado.
+    if (fresh.subscription.pendingTier) {
+      set['subscription.tier'] = fresh.subscription.pendingTier;
+      set['subscription.pendingTier'] = null;
+    }
+    if (minTier > normalizeTier(set['subscription.tier'] || fresh.subscription.tier)) set['subscription.tier'] = minTier;
+    return { ...set, ...extra };
+  });
+}
+
+// Desfaz o mês de um pagamento estornado. Os meses pagos depois dele, que
+// começavam no fim deste, recuam para ocupar o lugar.
+function withoutPayment(payments, paymentId, reason, at) {
+  const entry = payments.find(p => p.paymentId === paymentId);
+  const time = (p) => new Date(p.coveredUntil).getTime();
+  entry.revokedAt = at;
+  entry.revokeReason = reason;
+  const valid = payments.filter(p => !p.revokedAt && p.coveredUntil).sort((x, y) => time(x) - time(y));
+  let end = coverageFrom(valid.filter(p => time(p) <= time(entry)));
+  for (const p of valid.filter(v => time(v) > time(entry))) {
+    const endDay = end ? todayInBrazil(end) : '';
+    p.coveredUntil = endOfDayPlusMonths(endDay > p.chargeDate ? endDay : p.chargeDate, 1);
+    end = p.coveredUntil;
+  }
+  return payments;
+}
+
+// Cobrança mensal recusada: marca para o painel e o e-mail avisarem. Ignora
+// aviso atrasado de assinatura trocada ou de mês que já foi pago de outro jeito.
+async function markCardFailed(user, subscriptionId) {
+  return changeSubscription(user._id, (fresh) => {
+    const s = fresh.subscription;
+    if (s.subscriptionId !== subscriptionId || s.status === 'canceled' || s.cardFailedAt) return null;
+    if (s.activeUntil && s.activeUntil.getTime() - Date.now() > 2 * 24 * 60 * 60 * 1000) return null;
+    return { 'subscription.cardFailedAt': new Date() };
+  });
 }
 
 // Cancela a assinatura antiga no cartão (ex.: cartão recusado e o lojista
@@ -58,19 +110,16 @@ async function dropSubscription(user) {
   }
 }
 
-// Mês pago pelo painel (Pix ou cartão). Quem paga antes de vencer não perde
-// dias: o novo mês começa quando o atual termina.
+// Mês pago pelo painel (Pix ou cartão).
 async function applyRenewal(user, tier, pay) {
   const paymentId = String(pay.id);
   if (plainPayments(user).some(p => p.paymentId === paymentId)) return;
   const state = subscriptionState(user);
-  const chargeDate = chargeDateOf(pay);
-  const keepsCard = state.active && hasLiveSubscription(user);
+  const keepsCard = state.active && hasLiveSubscription(user) && !state.cardFailed;
   if (!keepsCard) await dropSubscription(user);
   await creditPayment(user, {
     paymentId,
-    chargeDate,
-    from: state.active && state.activeUntil ? todayInBrazil(state.activeUntil) : chargeDate,
+    chargeDate: chargeDateOf(pay),
     set: {
       'subscription.status': 'active',
       'subscription.tier': normalizeTier(tier),
@@ -97,6 +146,7 @@ async function startCardRenewal(user, { token, reason, amount, backUrl }) {
     $set: {
       'subscription.subscriptionId': pre.id,
       'subscription.status': 'active',
+      'subscription.cardFailedAt': null,
       ...(pre.payer_id ? { 'subscription.customerId': String(pre.payer_id) } : {})
     }
   });
@@ -104,5 +154,5 @@ async function startCardRenewal(user, { token, reason, amount, backUrl }) {
 
 module.exports = {
   plainPayments, hasLiveSubscription, coverageFrom, chargeDateOf,
-  creditPayment, dropSubscription, applyRenewal, startCardRenewal
+  changeSubscription, creditPayment, withoutPayment, markCardFailed, dropSubscription, applyRenewal, startCardRenewal
 };

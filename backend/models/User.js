@@ -62,6 +62,9 @@ const petSchema = new mongoose.Schema({
   weight: { type: Number, default: null },
   microchip: { type: String, default: '' },
   neutered: { type: Boolean, default: false },
+  allergies: { type: String, default: '', trim: true, maxlength: 1000 },
+  medications: { type: String, default: '', trim: true, maxlength: 1000 },
+  conditions: { type: String, default: '', trim: true, maxlength: 1000 },
 
   owner: {
     name: { type: String, default: '' },
@@ -120,7 +123,9 @@ const userSchema = new mongoose.Schema({
       revokedAt: { type: Date, default: null },
       revokeReason: { type: String, default: '' } // refunded | charged_back
     }],
-    refundedAt: { type: Date, default: null }      // último estorno/contestação
+    refundedAt: { type: Date, default: null },     // último estorno/contestação
+    cardFailedAt: { type: Date, default: null },   // renovação no cartão recusada e ainda não resolvida
+    rev: { type: Number, default: 0 }              // sobe a cada mudança nos pagamentos (evita gravações simultâneas)
   },
 
   // Endereço de entrega da tag física e situação do envio.

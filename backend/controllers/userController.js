@@ -4,6 +4,7 @@ const storage = require('../services/storage');
 const { isProfileOnline, isPaidType, productLimit } = require('../utils/plans');
 const { normalizeSlug, isValidSlug } = require('../utils/validation');
 const { slugTakenByTag } = require('../utils/tagSlug');
+const { missingNames, messageFor } = require('../utils/saveErrors');
 const { optimizeImage } = require('../services/imageProcessor');
 
 // Get User by Slug (Public Card View)
@@ -175,6 +176,9 @@ exports.updateUser = async (req, res) => {
     // desconhecido nunca chegam ao $set.
     const updates = pickUpdatableFields(req.body);
 
+    const missing = missingNames(updates);
+    if (missing) return res.status(400).json({ message: missing });
+
     // Sanitiza categoryId em produtos: qualquer valor que não seja ObjectId válido
     // (ex: "undefined" vindo de categoria recém-criada sem _id) vira null.
     if (Array.isArray(updates.products)) {
@@ -253,8 +257,10 @@ exports.updateUser = async (req, res) => {
 
     res.json(user);
   } catch (error) {
+    const message = messageFor(error);
+    if (message) return res.status(400).json({ message });
     console.error('Error in updateUser:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Erro ao salvar. Tente novamente em instantes.' });
   }
 };
 
