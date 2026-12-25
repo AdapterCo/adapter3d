@@ -4,7 +4,7 @@ import api from '../../services/api';
 import { centsToBRL } from './utils';
 
 const PERIODS = [7, 30, 90];
-const BAR_COLOR = '#3b82f6';
+const BAR_COLOR = '#006afd';
 
 const CLICK_LABEL = {
   whatsapp: 'WhatsApp',

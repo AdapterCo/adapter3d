@@ -174,7 +174,7 @@ export default function Subscribe() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-10 px-4">
       <div className="bg-white rounded-2xl shadow-xl max-w-xl mx-auto p-6 sm:p-8">
         <div className="flex flex-col items-center mb-6">
-          <img src="/logo.png" alt="Adapter Cards" className="h-14 w-auto mb-3" />
+          <img src="/logo.svg" alt="Adapter Cards" className="h-14 w-auto mb-3" />
           <h1 className="text-2xl font-bold text-gray-900 text-center">Assine e comece hoje</h1>
           <p className="text-gray-600 text-sm text-center mt-1">Seu link funciona na hora. A tag NFC chega depois no seu endereço.</p>
         </div>
@@ -205,7 +205,7 @@ export default function Subscribe() {
                     className={`p-3 rounded-xl border-2 text-center transition-all ${chosen?.tier === o.tier ? 'border-blue-600 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}>
                     <p className="text-sm font-semibold text-gray-900">Até {o.tier}</p>
                     <p className="text-xs text-gray-500">produtos</p>
-                    <p className="mt-1 font-bold text-gray-900 text-sm">{brl(o.price)}<span className="text-[10px] font-normal text-gray-500">/mês</span></p>
+                    <p className="mt-1 font-bold text-gray-900 text-sm">{brl(o.price)}<span className="block text-xs font-normal text-gray-500">por mês</span></p>
                   </button>
                 ))}
               </div>

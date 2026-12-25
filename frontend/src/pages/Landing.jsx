@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { COMPANY } from '../legal/company';
-import chameleon from '../assets/landing/chameleon.webp';
+import chameleon from '../assets/landing/chameleon.svg';
 import menuShot from '../assets/landing/menu.webp';
 import storeShot from '../assets/landing/store.webp';
 import cardShot from '../assets/landing/card.webp';
@@ -15,21 +15,21 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700-italic.css';
 import './landing.css';
 
-// Como o camaleão da marca, o topo da página muda de cor conforme o produto.
-// As telas são do sistema real, com lojas e pessoas fictícias.
+// O azul é o da logo; as outras cores vêm das telas de cada produto, que são do
+// sistema real, com lojas e pessoas fictícias.
 const PRODUCTS = {
   menu: {
     tab: 'Cardápio',
     title: 'O cliente encosta o celular na mesa e o pedido chega no seu WhatsApp',
     text: 'Um cardápio digital com carrinho, adicionais, entrega por bairro e Pix já com o valor do pedido.',
-    shot: menuShot, alt: 'Cardápio digital de uma pizzaria de exemplo, com fotos, preços e botão de adicionar',
+    shot: menuShot,
     subscribe: '/assinar?tipo=cardapio', action: 'Assinar o cardápio'
   },
   storefront: {
     tab: 'Vitrine',
     title: 'Sua loja inteira em um link, com carrinho e pedido no WhatsApp',
     text: 'Fotos, tamanhos, cores e promoções. Cada produto tem um link próprio para você mandar ao cliente.',
-    shot: storeShot, alt: 'Vitrine digital de um ateliê de exemplo, com roupas, preços e botão de adicionar',
+    shot: storeShot,
     subscribe: '/assinar?tipo=vitrine', action: 'Assinar a vitrine'
   },
   card: {
@@ -45,6 +45,12 @@ const PRODUCTS = {
     shot: petShot, alt: 'Página do cachorro de exemplo Thor, com botões para falar com o tutor'
   }
 };
+
+const STEPS = [
+  { title: 'O cliente abre o cardápio', text: 'Ele encosta o celular na tag ou aponta a câmera para o QR Code. Não instala nada.', shot: menuShot },
+  { title: 'Monta o pedido sozinho', text: 'Escolhe tamanho e adicionais e vê o total na hora, com taxa de entrega e cupom.', shot: modalShot },
+  { title: 'Envia para o seu WhatsApp', text: 'O pedido chega escrito, item por item. No Pix, o QR Code já sai com o valor certo.', shot: doneShot }
+];
 
 const FEATURES = [
   ['Cartão fidelidade', 'O cliente junta um selo por pedido. O selo só entra quando você confirma que recebeu.'],
@@ -78,9 +84,6 @@ export default function Landing() {
 
   useEffect(() => {
     api.get('/billing/prices').then(r => setPrices(r.data)).catch(() => setPrices({}));
-    // Deixa as outras telas prontas para a troca ser imediata.
-    const timer = setTimeout(() => Object.values(PRODUCTS).forEach(p => { new Image().src = p.shot; }), 1500);
-    return () => clearTimeout(timer);
   }, []);
 
   const plansOf = (k) => (Array.isArray(prices?.plans?.[k]) ? prices.plans[k] : []);
@@ -93,85 +96,78 @@ export default function Landing() {
 
   return (
     <div className="lp">
-      <header className="lp-bar">
-        <Link to="/" aria-label="Adapter Cards, página inicial"><img src="/logo.png" alt="" width="592" height="204" /></Link>
+      <header className="lp-bar"><div className="lp-wrap">
+        <Link to="/" aria-label="Adapter Cards, página inicial"><img src="/logo.svg" alt="" width="2246" height="848" /></Link>
         <nav aria-label="Principal">
           <a href="#planos">Planos</a>
           <Link to={logged ? '/admin' : '/login'}>{logged ? 'Meu painel' : 'Entrar'}</Link>
         </nav>
-      </header>
+      </div></header>
 
       <main>
-        <section className="lp-hero" data-kind={kind}>
-          <div className="lp-hero-in">
-            <div className="lp-copy">
-              <div className="lp-switch" role="group" aria-label="Escolha o produto">
-                {Object.entries(PRODUCTS).map(([k, p]) => (
-                  <button key={k} type="button" aria-pressed={k === kind} onClick={() => pick(k)}>{p.tab}</button>
-                ))}
-              </div>
-              <div aria-live="polite">
-                <h1>{product.title}</h1>
-                <p className="lp-lead">{product.text}</p>
-              </div>
+        <section className="lp-hero">
+          <div className="lp-wrap lp-copy">
+            <h1 aria-live="polite">{product.title}</h1>
+            <div>
+              <p className="lp-lead">{product.text}</p>
               {product.subscribe ? (
                 <>
-                  <Link className="lp-cta" to={product.subscribe}>{product.action}</Link>
+                  <Link className="lp-buy" to={product.subscribe}>{product.action}</Link>
                   <p className="lp-note">{cheapest !== null && `A partir de ${brl(cheapest)} por mês. `}Sem comissão por pedido.</p>
                 </>
               ) : (
                 <>
-                  <a className="lp-cta" href={buyMail(product.tab)}>Pedir por e-mail</a>
+                  <a className="lp-buy" href={buyMail(product.tab)}>Pedir por e-mail</a>
                   <p className="lp-note">Sem mensalidade. Já tem a tag? <Link to="/login" state={{ tab: 'tag' }}>Ative aqui</Link>.</p>
                 </>
               )}
             </div>
-            <div className="lp-stage">
-              <span className="lp-chameleon" style={{ maskImage: `url(${chameleon})`, WebkitMaskImage: `url(${chameleon})` }} aria-hidden="true" />
-              <div className="lp-phone"><img key={kind} src={product.shot} alt={product.alt} width="640" height="1385" fetchPriority="high" /></div>
-            </div>
+          </div>
+          <div className="lp-wrap lp-shelf" role="group" aria-label="Escolha o produto">
+            {Object.entries(PRODUCTS).map(([k, p]) => (
+              <button key={k} type="button" aria-pressed={k === kind} onClick={() => pick(k)}>
+                <span className="lp-name">{p.tab}</span>
+                <span className="lp-phone">
+                  <span className="lp-chameleon" style={{ maskImage: `url("${chameleon}")`, WebkitMaskImage: `url("${chameleon}")` }} />
+                  <span className="lp-screen"><img src={p.shot} alt="" width="640" height="1385" /></span>
+                </span>
+              </button>
+            ))}
           </div>
         </section>
 
-        <section className="lp-section">
+        <section className="lp-wrap lp-section">
           <h2>Como o pedido chega até você</h2>
           <ol className="lp-steps">
-            <li>
-              <img src={menuShot} alt="" width="640" height="1385" loading="lazy" />
-              <h3>O cliente abre o cardápio</h3>
-              <p>Ele encosta o celular na tag ou aponta a câmera para o QR Code. Não instala nada.</p>
-            </li>
-            <li>
-              <img src={modalShot} alt="" width="640" height="1385" loading="lazy" />
-              <h3>Monta o pedido sozinho</h3>
-              <p>Escolhe tamanho e adicionais e vê o total na hora, com taxa de entrega e cupom.</p>
-            </li>
-            <li>
-              <img src={doneShot} alt="" width="640" height="1385" loading="lazy" />
-              <h3>Envia para o seu WhatsApp</h3>
-              <p>O pedido chega escrito, item por item. No Pix, o QR Code já sai com o valor certo.</p>
-            </li>
+            {STEPS.map(step => (
+              <li key={step.title}>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+                <div><img src={step.shot} alt="" width="640" height="1385" loading="lazy" /></div>
+              </li>
+            ))}
           </ol>
         </section>
 
-        <section className="lp-tint">
-          <div className="lp-section lp-return">
-            <div>
-              <h2>O que ajuda esse cliente a voltar</h2>
-              <dl>
-                {FEATURES.map(([name, text]) => (
-                  <div key={name}><dt>{name}</dt><dd>{text}</dd></div>
-                ))}
-              </dl>
-            </div>
+        <section className="lp-ink">
+          <div className="lp-wrap lp-section lp-return">
+            <h2>O que ajuda esse cliente a voltar</h2>
             <img src={customersShot} alt="Tela de clientes do painel, com um pedido aguardando confirmação e os selos de cada cliente" width="1100" height="1296" loading="lazy" />
+            <dl>
+              {FEATURES.map(([name, text]) => (
+                <div key={name}><dt>{name}</dt><dd>{text}</dd></div>
+              ))}
+            </dl>
           </div>
         </section>
 
-        <section className="lp-section" id="planos">
-          <h2>Escolha pela quantidade de produtos</h2>
-          <p className="lp-lead">Todos os planos têm os mesmos recursos. Dá para mudar depois, pelo painel.</p>
-          <div className="lp-switch lp-switch-dark" role="group" aria-label="Planos para">
+        <section className="lp-wrap lp-section lp-split" id="planos">
+          <div>
+            <h2>Escolha pela quantidade de produtos</h2>
+            <p className="lp-lead">Todos os planos têm os mesmos recursos. Dá para mudar depois, pelo painel.</p>
+          </div>
+          <div>
+          <div className="lp-switch" role="group" aria-label="Planos para">
             {['menu', 'storefront'].map(k => (
               <button key={k} type="button" aria-pressed={k === planKind} onClick={() => setPlanKind(k)}>{PRODUCTS[k].tab}</button>
             ))}
@@ -182,19 +178,35 @@ export default function Landing() {
                 <li key={p.tier}>
                   <span>Até {p.tier} produtos</span>
                   <strong>{brl(p.price)}<small> por mês</small></strong>
-                  <Link to={`${PRODUCTS[planKind].subscribe}&plano=${p.tier}`} aria-label={`Assinar ${PRODUCTS[planKind].tab.toLowerCase()} até ${p.tier} produtos`}>Assinar</Link>
+                  <Link className="lp-buy" to={`${PRODUCTS[planKind].subscribe}&plano=${p.tier}`} aria-label={`Assinar ${PRODUCTS[planKind].tab.toLowerCase()} até ${p.tier} produtos`}>Assinar</Link>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="lp-plans-empty">{prices ? <>Não foi possível mostrar os preços agora. <Link to={PRODUCTS[planKind].subscribe}>Veja na página de assinatura</Link>.</> : 'Carregando os preços...'}</p>
           )}
-          <p className="lp-extra">
-            Cartão de visita e etiqueta pet não têm mensalidade. Para comprar, escreva para <a href={buyMail('cartão de visita ou etiqueta pet')}>{COMPANY.email}</a>.
-          </p>
+          </div>
         </section>
 
-        <section className="lp-section lp-faq">
+        <section className="lp-ice">
+          <div className="lp-wrap lp-section">
+            <h2>Sem mensalidade</h2>
+            <div className="lp-pair">
+              {['card', 'pet'].map(k => (
+                <article key={k}>
+                  <div>
+                    <h3>{PRODUCTS[k].tab}</h3>
+                    <p>{PRODUCTS[k].text}</p>
+                    <a href={buyMail(PRODUCTS[k].tab)}>Pedir por e-mail</a>
+                  </div>
+                  <img src={PRODUCTS[k].shot} alt={PRODUCTS[k].alt} width="640" height="1385" loading="lazy" />
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-wrap lp-section lp-split lp-faq">
           <h2>Perguntas de quem vai assinar</h2>
           <div>
             {QUESTIONS.map(([q, a]) => (
@@ -205,11 +217,16 @@ export default function Landing() {
       </main>
 
       <footer className="lp-foot">
-        <span>{COMPANY.brand}, {COMPANY.city}</span>
-        <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
-        <Link to="/login" state={{ tab: 'tag' }}>Ativar uma tag</Link>
-        <Link to="/termos">Termos de Uso</Link>
-        <Link to="/privacidade">Privacidade</Link>
+        <div className="lp-wrap">
+          <span className="lp-foot-logo" role="img" aria-label="Adapter Co." />
+          <nav aria-label="Rodapé">
+            <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
+            <Link to="/login" state={{ tab: 'tag' }}>Ativar uma tag</Link>
+            <Link to="/termos">Termos de Uso</Link>
+            <Link to="/privacidade">Privacidade</Link>
+          </nav>
+          <p>{COMPANY.brand}, {COMPANY.city}</p>
+        </div>
       </footer>
     </div>
   );

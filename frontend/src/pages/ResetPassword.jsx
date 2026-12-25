@@ -38,7 +38,7 @@ export default function ResetPassword() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-8">
         <div className="flex flex-col items-center mb-6">
-          <img src="/logo.png" alt="Adapter Cards" className="h-16 w-auto mb-4" />
+          <img src="/logo.svg" alt="Adapter Cards" className="h-16 w-auto mb-4" />
           <h1 className="text-xl font-bold text-gray-900">Criar nova senha</h1>
         </div>
 

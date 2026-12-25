@@ -62,7 +62,7 @@ function render(res, { status = 200, title, description, image, url }) {
 
 function renderUser(res, user) {
   const base = appUrl();
-  const image = /^https:\/\//.test(user.avatar || '') ? user.avatar : `${base}/logo.png`;
+  const image = /^https:\/\//.test(user.avatar || '') ? user.avatar : `${base}/og-logo.png`;
   render(res, {
     title: user.name || 'Adapter Cards',
     description: describe(user),
@@ -77,7 +77,7 @@ function renderNotFound(res) {
     status: 404,
     title: 'Adapter Cards',
     description: 'Cartões digitais, cardápios e vitrines com NFC e QR Code.',
-    image: `${base}/logo.png`,
+    image: `${base}/og-logo.png`,
     url: `${base}/`
   });
 }
@@ -110,7 +110,7 @@ function renderProduct(res, user, p) {
   render(res, {
     title: `${p.name} · ${user.name || 'Adapter Cards'}`,
     description: parts.join(' · '),
-    image: https(p.image) || https(user.avatar) || `${base}/logo.png`,
+    image: https(p.image) || https(user.avatar) || `${base}/og-logo.png`,
     url: `${base}/${user.slug}?p=${p._id}`
   });
 }

@@ -36,7 +36,7 @@ function LoginBox({ onLogin }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
       <form onSubmit={(e) => { e.preventDefault(); onLogin(value.trim()); }} className="bg-white rounded-2xl shadow p-8 w-full max-w-sm space-y-4">
-        <img src="/logo.png" alt="" className="h-12 mx-auto" />
+        <img src="/logo.svg" alt="" className="h-12 mx-auto" />
         <h1 className="text-lg font-bold text-center">Gestão</h1>
         <input aria-label="Chave de administrador (ADMIN_KEY)" type="password" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Chave de administrador (ADMIN_KEY)"
           className="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" autoFocus />
@@ -387,7 +387,7 @@ export default function Gestao() {
     <div className="min-h-screen bg-gray-100">
       <header className="bg-white border-b px-4 sm:px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="" className="h-8" />
+          <img src="/logo.svg" alt="" className="h-8" />
           <span className="font-bold">Gestão</span>
         </div>
         <button onClick={logout} className="text-sm text-gray-600 inline-flex items-center gap-1"><LogOut className="w-4 h-4" /> Sair</button>

@@ -245,7 +245,7 @@ exports.forgotPassword = async (req, res) => {
       ].join('\n');
       const html = `<p>Olá${user.name ? `, ${escapeHtml(user.name)}` : ''}!</p>
 <p>Recebemos um pedido para redefinir a senha do seu painel <strong>Adapter Cards</strong>.</p>
-<p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Criar nova senha</a></p>
+<p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#006afd;color:#fff;border-radius:8px;text-decoration:none">Criar nova senha</a></p>
 <p style="color:#555;font-size:13px">O link vale por 1 hora. Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>`;
 
       // Falha no envio não muda a resposta (evita revelar se o e-mail existe).

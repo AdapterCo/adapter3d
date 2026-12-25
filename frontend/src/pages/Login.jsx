@@ -75,7 +75,7 @@ export default function Login() {
         
         {/* Header */}
         <div className="p-8 pb-6 flex flex-col items-center">
-          <Link to="/" aria-label="Página inicial do Adapter Cards"><img src="/logo.png" alt="Adapter Cards" className="h-20 w-auto" /></Link>
+          <Link to="/" aria-label="Página inicial do Adapter Cards"><img src="/logo.svg" alt="Adapter Cards" className="h-20 w-auto" /></Link>
           <h1 className="sr-only">Entrar no Adapter Cards</h1>
         </div>
 

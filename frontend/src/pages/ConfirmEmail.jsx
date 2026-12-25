@@ -27,7 +27,7 @@ export default function ConfirmEmail() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 text-center space-y-4">
-        <img src="/logo.png" alt="Adapter Cards" className="h-16 w-auto mx-auto" />
+        <img src="/logo.svg" alt="Adapter Cards" className="h-16 w-auto mx-auto" />
         <h1 className="text-xl font-bold text-gray-900">Confirmar novo e-mail</h1>
         {done ? (
           <>

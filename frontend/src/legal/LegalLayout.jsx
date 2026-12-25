@@ -6,7 +6,7 @@ export default function LegalLayout({ title, children }) {
     <div className="min-h-screen bg-gray-50 py-10 px-4">
       <article className="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border p-6 sm:p-10 text-gray-800 leading-relaxed">
         <Link to="/" className="inline-block mb-6">
-          <img src="/logo.png" alt={COMPANY.brand} className="h-12 w-auto" />
+          <img src="/logo.svg" alt={COMPANY.brand} className="h-12 w-auto" />
         </Link>
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{title}</h1>
         <p className="text-sm text-gray-500 mt-1">Última atualização: {COMPANY.updatedAt}</p>

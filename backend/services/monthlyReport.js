@@ -116,7 +116,7 @@ function buildEmail(user, month, s, p) {
 <p style="margin:0 0 16px;color:#555">${escapeHtml(user.name)}</p>
 <table style="width:100%;border-collapse:collapse;border-top:1px solid #eee">${rows}</table>
 ${top}
-<p style="margin:24px 0"><a href="${panel}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Ver detalhes no painel</a></p>
+<p style="margin:24px 0"><a href="${panel}" style="display:inline-block;padding:12px 20px;background:#006afd;color:#fff;border-radius:8px;text-decoration:none">Ver detalhes no painel</a></p>
 <p style="color:#888;font-size:12px">Para não receber mais este resumo, desligue em Estatísticas no painel.</p>
 </div>`;
 

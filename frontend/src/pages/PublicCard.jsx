@@ -105,7 +105,7 @@ export default function PublicCard({ previewData }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
         <div className="text-center max-w-sm">
-          <img src="/logo.png" alt="Adapter Cards" className="h-14 w-auto mx-auto mb-6 opacity-80" />
+          <img src="/logo.svg" alt="Adapter Cards" className="h-14 w-auto mx-auto mb-6 opacity-80" />
           <h1 className="text-xl font-semibold text-gray-800">Perfil temporariamente indisponível</h1>
           <p className="text-gray-500 mt-2 text-sm">Este perfil está fora do ar no momento. Tente novamente mais tarde.</p>
         </div>
