@@ -245,8 +245,7 @@ exports.forgotPassword = async (req, res) => {
 <p style="color:#555;font-size:13px">O link vale por 1 hora. Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>`;
 
       // Falha no envio não muda a resposta (evita revelar se o e-mail existe).
-      mailer.sendMail({ to: user.email, subject: 'Redefinir sua senha - Adapter Cards', text, html })
-        .catch(err => console.error('forgotPassword: falha ao enviar e-mail:', err.message));
+      mailer.sendInBackground({ to: user.email, subject: 'Redefinir sua senha - Adapter Cards', text, html }, 'forgotPassword');
     }
 
     res.json({ message: FORGOT_MESSAGE });

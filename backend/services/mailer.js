@@ -36,10 +36,27 @@ if (configured) {
 
 async function sendMail({ to, subject, text, html }) {
   if (!transport) {
-    console.log(`[e-mail não enviado - SMTP ausente] Para: ${to} | Assunto: ${subject}\n${text}`);
+    // Em produção sem o texto: ele pode ter o link de redefinição de senha.
+    const body = process.env.NODE_ENV === 'production' ? '' : `\n${text}`;
+    console.log(`[e-mail não enviado - SMTP ausente] Para: ${to} | Assunto: ${subject}${body}`);
     return;
   }
   await transport.sendMail({ from, to, subject, text, html });
 }
 
-module.exports = { sendMail, isConfigured: () => configured };
+// Recusa definitiva do servidor de e-mail (5xx, ex.: endereço inexistente):
+// não adianta insistir. Queda de rede e erros 4xx são passageiros.
+const isPermanent = (err) => err?.responseCode >= 500;
+
+const RETRY_MS = [60 * 1000, 10 * 60 * 1000];
+
+// Envia sem fazer ninguém esperar e tenta de novo em falha passageira.
+function sendInBackground(mail, label, attempt = 0) {
+  return module.exports.sendMail(mail).catch(err => {
+    const delay = isPermanent(err) ? undefined : RETRY_MS[attempt];
+    console.error(`${label}: falha ao enviar e-mail${delay ? `, nova tentativa em ${delay / 60000} min` : ''}:`, err.message);
+    if (delay) setTimeout(() => sendInBackground(mail, label, attempt + 1), delay).unref();
+  });
+}
+
+module.exports = { sendMail, sendInBackground, isPermanent, isConfigured: () => configured };

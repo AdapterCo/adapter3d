@@ -142,7 +142,7 @@ async function runMonthlyReports(now = new Date()) {
 
   let sent = 0;
   const candidates = await User.find({ emailReports: { $ne: false }, 'reports.lastMonthlySent': { $ne: month } })
-    .select('_id id email name profileType').lean();
+    .select('_id id email name profileType reports').lean();
   for (const u of candidates) {
     const claimed = await User.updateOne(
       { _id: u._id, 'reports.lastMonthlySent': { $ne: month } },
@@ -153,6 +153,10 @@ async function runMonthlyReports(now = new Date()) {
       if ((await sendMonthlyReport(u, month)).sent) sent += 1;
     } catch (err) {
       console.error(`resumo mensal: falha ao enviar para ${u.id}:`, err.message);
+      // Falha passageira: solta a marca para a próxima hora tentar de novo.
+      if (!mailer.isPermanent(err)) {
+        await User.updateOne({ _id: u._id, 'reports.lastMonthlySent': month }, { $set: { 'reports.lastMonthlySent': u.reports?.lastMonthlySent || '' } });
+      }
     }
   }
   if (sent) console.log(`resumo mensal ${month}: ${sent} e-mail(s) enviado(s)`);

@@ -1,8 +1,16 @@
+# Log de cada contêiner limitado a 50 MB, para não encher o disco da VPS.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   mongo:
     image: mongo:7
     container_name: adapter3d-mongo
     restart: unless-stopped
+    logging: *logging
     volumes:
       - mongo_data:/data/db
     networks:
@@ -10,11 +18,12 @@ services:
     # Sem ports expostas — só backend acessa, via network interna
 
   # Backup diário do banco em ./backups (mantém BACKUP_RETENTION_DAYS dias).
-  # Copie essa pasta para fora da VPS periodicamente (outro servidor/nuvem).
+  # O backend vigia a pasta e, com BACKUP_S3_* no .env, copia para fora da VPS.
   mongo-backup:
     image: mongo:7
     container_name: adapter3d-mongo-backup
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - mongo
     environment:
@@ -32,6 +41,14 @@ services:
     build: ./backend
     container_name: adapter3d-backend
     restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - mongo
+    # Tempo para terminar pedidos em andamento antes de desligar (ver server.js).
+    stop_grace_period: 15s
+    volumes:
+      # Só leitura: o backend confere se o backup está em dia (backupMonitor.js).
+      - ./backups:/backups:ro
     environment:
       - PORT=5000
       - MONGO_URI=mongodb://mongo:27017/digitalcard
@@ -69,6 +86,14 @@ services:
       # Segredo que o Traefik envia ao backend (X-Adapter-Proxy): só com ele o
       # X-Forwarded-For é aceito. Gere com: openssl rand -hex 32
       - PROXY_SECRET=${PROXY_SECRET:-}
+      # E-mail do administrador: recebe aviso se o backup parar.
+      - ALERT_EMAIL=${ALERT_EMAIL:-}
+      # Cópia do backup fora da VPS (opcional, qualquer serviço compatível com S3)
+      - BACKUP_S3_ENDPOINT=${BACKUP_S3_ENDPOINT:-}
+      - BACKUP_S3_REGION=${BACKUP_S3_REGION:-}
+      - BACKUP_S3_BUCKET=${BACKUP_S3_BUCKET:-}
+      - BACKUP_S3_ACCESS_KEY=${BACKUP_S3_ACCESS_KEY:-}
+      - BACKUP_S3_SECRET_KEY=${BACKUP_S3_SECRET_KEY:-}
     networks:
       - adapter3d_internal
       - traefik9
@@ -98,6 +123,7 @@ services:
     build: ./frontend
     container_name: adapter3d-frontend
     restart: unless-stopped
+    logging: *logging
     networks:
       - traefik9
     labels:

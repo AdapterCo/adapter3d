@@ -79,6 +79,10 @@ async function runRenewalReminders(now = new Date()) {
       sent += 1;
     } catch (err) {
       console.error(`aviso de vencimento: falha ao enviar para ${u.id}:`, err.message);
+      // Falha passageira: solta a marca para a próxima hora tentar de novo.
+      if (!mailer.isPermanent(err)) {
+        await User.updateOne({ _id: u._id, 'reports.lastRenewalNotice': mark }, { $set: { 'reports.lastRenewalNotice': u.reports?.lastRenewalNotice || '' } });
+      }
     }
   }
   if (sent) console.log(`avisos de vencimento: ${sent} e-mail(s) enviado(s)`);

@@ -168,7 +168,7 @@ export default function PlanTab({ onServerUpdate }) {
         )}
 
         {info.canCancel && (
-          <button onClick={cancel} disabled={busy} className="text-sm text-red-600 hover:underline disabled:opacity-60">
+          <button onClick={cancel} disabled={busy} className="block text-sm text-red-600 hover:underline disabled:opacity-60">
             Cancelar renovação automática
           </button>
         )}

@@ -198,11 +198,11 @@ async function createAccount(p, pay) {
 
 function sendWelcome(user) {
   const url = `${appUrl()}/admin`;
-  mailer.sendMail({
+  mailer.sendInBackground({
     to: user.email,
     subject: 'Pagamento confirmado: sua conta está no ar',
     text: `Olá! Recebemos o pagamento de ${user.name}.\n\nSeu link: ${appUrl()}/${user.slug}\nSeu painel: ${url}\n\nEntre com o e-mail e a senha do cadastro para montar seu perfil.`
-  }).catch(err => console.error(`boas-vindas: falha ao enviar para ${user.id}:`, err.message));
+  }, `boas-vindas de ${user.id}`);
 }
 
 // Transforma o cadastro pago em conta. Webhook e tela podem chegar juntos: só

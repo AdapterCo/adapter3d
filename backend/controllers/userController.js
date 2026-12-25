@@ -7,6 +7,14 @@ const { slugTakenByTag } = require('../utils/tagSlug');
 const { missingNames, messageFor } = require('../utils/saveErrors');
 const { optimizeImage } = require('../services/imageProcessor');
 
+const PUBLIC_FIELDS = [
+  'slug', 'profileType', 'name', 'avatar', 'theme',
+  'instagram', 'facebook', 'tiktok', 'youtube', 'linkedin',
+  'whatsapp', 'phone', 'pix', 'customLinks',
+  'googleReview', 'location', 'address', 'showReviewButton', 'showDirectionsButton',
+  'pet', 'categories', 'products', 'orderSettings', 'businessHours'
+];
+
 // Get User by Slug (Public Card View)
 exports.getUserBySlug = async (req, res) => {
   try {
@@ -25,13 +33,9 @@ exports.getUserBySlug = async (req, res) => {
       return res.status(403).json({ unavailable: true, message: 'Perfil temporariamente indisponível.' });
     }
 
-    // Dados internos (assinatura, endereço de entrega) nunca vão para o público.
-    const data = user.toObject();
-    delete data.subscription;
-    delete data.shipping;
-    delete data.signupSource;
-    delete data.termsAcceptedAt;
-    delete data.tokenVersion;
+    // Só o que a página pública usa. Campo novo no modelo não vaza sozinho.
+    const all = user.toObject();
+    const data = Object.fromEntries(PUBLIC_FIELDS.filter(f => all[f] !== undefined).map(f => [f, all[f]]));
     // Códigos de cupom não vão para o público (o lojista pode distribuí-los
     // só para alguns clientes). O carrinho só precisa saber se existe algum
     // ativo; o código digitado é conferido em POST /api/coupons/check.

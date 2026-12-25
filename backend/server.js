@@ -30,6 +30,7 @@ if (process.env.ADMIN_KEY.length < 32) {
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+app.disable('x-powered-by');
 app.set('trust proxy', 1); // confiar no X-Forwarded-* do Traefik
 
 // A rede traefik9 é compartilhada com outros projetos: um contêiner vizinho
@@ -53,7 +54,19 @@ if (PROXY_SECRET) {
 } else {
   console.warn('AVISO: PROXY_SECRET não definido. Contêineres na rede traefik9 podem falsificar o IP (X-Forwarded-For) e burlar os limites por IP.');
 }
-app.use(cors());
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': 'max-age=31536000'
+  });
+  next();
+});
+// Site e API ficam no mesmo endereço: em produção, nenhum outro site precisa
+// chamar a API pelo navegador. Em desenvolvimento o painel roda em outra porta.
+const siteOrigin = (process.env.APP_URL || '').replace(/\/$/, '');
+app.use(cors(process.env.NODE_ENV === 'production' && siteOrigin ? { origin: siteOrigin } : {}));
 // O painel salva o perfil inteiro de uma vez: um cardápio de 100 produtos com
 // descrição e adicionais passa do limite padrão (100 KB), que vale para o resto.
 app.use('/api/users', express.json({ limit: '3mb' }));
@@ -63,8 +76,9 @@ app.use(express.json());
 // reiniciar), tenta de novo até conseguir. Depois da primeira conexão, o próprio
 // driver reconecta sozinho.
 const DB_RETRY_MS = 5000;
+let stopping = false;
 async function connectDb() {
-  for (;;) {
+  while (!stopping) {
     try {
       await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/digitalcard');
       break;
@@ -74,11 +88,14 @@ async function connectDb() {
       await new Promise(resolve => setTimeout(resolve, DB_RETRY_MS));
     }
   }
+  if (stopping) return;
   console.log('MongoDB connected');
   // Resumo mensal por e-mail (verifica de hora em hora; envia no dia 1 após 9h).
   require('./services/monthlyReport').startMonthlyReportScheduler();
   // Aviso de vencimento para quem paga por Pix (de hora em hora, após 9h).
   require('./services/renewalReminder').startRenewalReminderScheduler();
+  // Backup parado ou sem cópia externa: avisa o administrador.
+  require('./services/backupMonitor').startBackupMonitor();
 }
 connectDb().catch(err => console.error('Falha ao iniciar os serviços do banco:', err));
 
@@ -91,6 +108,7 @@ app.get('/api/health', (req, res) => {
 
 // Routes
 app.use('/api', apiRoutes);
+app.use((req, res) => res.status(404).json({ message: 'Endereço não encontrado.' }));
 
 // Erro antes de chegar à rota (corpo grande demais ou malformado): responde em
 // JSON, para o painel mostrar o motivo em vez de uma página de erro.
@@ -103,6 +121,26 @@ app.use((err, req, res, next) => {
   res.status(status).json({ message });
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+
+// Desligamento (deploy, reinício): para de aceitar conexões, espera os pedidos
+// em andamento terminarem e só então fecha o banco. O limite fica abaixo do
+// stop_grace_period do docker-compose, que mata o processo.
+const SHUTDOWN_MS = 12 * 1000;
+function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal}: encerrando...`);
+  setTimeout(() => {
+    console.error('Encerrado à força: havia pedidos sem terminar.');
+    process.exit(1);
+  }, SHUTDOWN_MS).unref();
+  server.close(async () => {
+    await mongoose.disconnect().catch(() => {});
+    process.exit(0);
+  });
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

@@ -43,7 +43,8 @@ exports.resolve = async (req, res) => {
     payload = await response.json().catch(() => null);
   } catch (err) {
     console.error('google-review resolver error:', err.message);
-    return res.status(502).json({ message: 'Não foi possível consultar o Google agora. Tente novamente em instantes.' });
+    // 503 e não 502: o Cloudflare troca a página do 502 e esconde a mensagem.
+    return res.status(503).json({ message: 'Não foi possível consultar o Google agora. Tente novamente em instantes.' });
   }
 
   if (!payload || payload.ok !== true) {
@@ -56,7 +57,7 @@ exports.resolve = async (req, res) => {
   const reviewUrl = String(payload.review_link || '');
   if (!REVIEW_LINK_REGEX.test(reviewUrl)) {
     console.error('google-review resolver returned unexpected link:', reviewUrl);
-    return res.status(502).json({ message: 'O serviço retornou um link inesperado. Tente novamente mais tarde.' });
+    return res.status(503).json({ message: 'O serviço retornou um link inesperado. Tente novamente mais tarde.' });
   }
 
   const googleReview = {
