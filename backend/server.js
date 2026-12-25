@@ -62,6 +62,8 @@ mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/digitalcard
   console.log('MongoDB connected');
   // Resumo mensal por e-mail (verifica de hora em hora; envia no dia 1 após 9h).
   require('./services/monthlyReport').startMonthlyReportScheduler();
+  // Aviso de vencimento para quem paga por Pix (de hora em hora, após 9h).
+  require('./services/renewalReminder').startRenewalReminderScheduler();
 })
 .catch(err => console.log('MongoDB connection error:', err));
 

@@ -242,7 +242,7 @@ export default function Admin() {
           <div className={`mx-6 mt-4 rounded-lg border p-3 text-sm flex flex-wrap items-center justify-between gap-2 ${data.subscriptionState.status === 'pending' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-red-50 border-red-200 text-red-800'}`}>
             <span>
               {data.subscriptionState.status === 'pending'
-                ? 'Seu perfil entra no ar assim que o primeiro pagamento for confirmado. Você já pode montar tudo por aqui.'
+                ? 'Seu perfil está fora do ar: falta pagar o primeiro mês.'
                 : 'Seu perfil está fora do ar: a assinatura não está paga.'}
             </span>
             <button onClick={() => setActiveTab('plan')} className="px-3 py-1.5 rounded-md bg-white border font-medium hover:bg-gray-50">

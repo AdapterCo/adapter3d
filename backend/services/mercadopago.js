@@ -1,14 +1,18 @@
 // Assinaturas mensais pelo Mercado Pago (API de preapproval, sem plano associado).
 // Docs: https://www.mercadopago.com.br/developers/pt/docs/subscriptions
 //
-// Modelo "pagamento pendente": a assinatura é criada sem meio de pagamento e o
-// Mercado Pago devolve um link (init_point) onde o cliente conclui o pagamento
-// com o meio que preferir. Os pagamentos mensais chegam pelo webhook
-// `subscription_authorized_payment`; mudanças na assinatura (ex.: cancelamento)
-// por `subscription_preapproval`.
+// O pagamento acontece dentro do site:
+//   - Pix: pagamento avulso de um mês, com QR Code. O Mercado Pago não oferece
+//     Pix automático em assinaturas, então o lojista gera um novo a cada mês.
+//   - Cartão: o primeiro mês é cobrado na hora e uma assinatura (preapproval)
+//     cobra os seguintes. Os dados do cartão vão do navegador direto para o
+//     Mercado Pago; aqui só chegam tokens de uso único.
+// Os avisos chegam pelo webhook: `payment`, `subscription_authorized_payment`
+// (mensalidade no cartão) e `subscription_preapproval` (ex.: cancelamento).
 //
 // Variáveis:
 //   MP_ACCESS_TOKEN     access token da aplicação (de teste ou de produção)
+//   MP_PUBLIC_KEY       public key da mesma aplicação (formulário de cartão)
 //   MP_WEBHOOK_SECRET   chave secreta do webhook (Suas integrações > Webhooks)
 
 const { MercadoPagoConfig, PreApproval, Invoice, Payment, Chargeback, WebhookSignatureValidator } = require('mercadopago');
@@ -28,20 +32,69 @@ function errorMessage(err) {
   return cause || err?.message || 'erro desconhecido';
 }
 
-function createSubscription({ reason, payerEmail, amount, backUrl, externalReference }) {
+// Sem a public key não há como capturar o cartão: só o Pix fica disponível.
+const publicKey = () => process.env.MP_PUBLIC_KEY || '';
+
+// Webhook por pagamento: funciona mesmo se a aplicação do Mercado Pago for
+// usada por outro projeto. A API só aceita endereço público (https).
+function notificationUrl() {
+  const base = (process.env.APP_URL || '').replace(/\/$/, '');
+  return base.startsWith('https://') ? { notification_url: `${base}/api/billing/webhook` } : {};
+}
+
+// 'AAAA-MM-DDTHH:mm:ss.000-03:00', formato exigido em date_of_expiration.
+const brazilIso = (date) => new Date(date.getTime() - 3 * 60 * 60 * 1000).toISOString().replace('Z', '-03:00');
+
+function createPixPayment({ amount, description, payerEmail, externalReference, expiresAt, idempotencyKey }) {
+  return new Payment(getClient()).create({
+    body: {
+      transaction_amount: amount,
+      description,
+      payment_method_id: 'pix',
+      external_reference: externalReference,
+      date_of_expiration: brazilIso(expiresAt),
+      payer: { email: payerEmail },
+      ...notificationUrl()
+    },
+    requestOptions: { idempotencyKey }
+  });
+}
+
+function createCardPayment({ amount, description, payerEmail, externalReference, card, idempotencyKey }) {
+  return new Payment(getClient()).create({
+    body: {
+      transaction_amount: amount,
+      description,
+      token: card.token,
+      installments: 1,
+      payment_method_id: card.paymentMethodId,
+      ...(card.issuerId ? { issuer_id: Number(card.issuerId) } : {}),
+      external_reference: externalReference,
+      statement_descriptor: 'ADAPTERCARDS',
+      payer: { email: payerEmail, identification: card.identification },
+      ...notificationUrl()
+    },
+    requestOptions: { idempotencyKey, ...(card.deviceId ? { meliSessionId: card.deviceId } : {}) }
+  });
+}
+
+// Assinatura mensal no cartão, já autorizada.
+function createCardSubscription({ token, reason, payerEmail, amount, backUrl, externalReference, startDate }) {
   return new PreApproval(getClient()).create({
     body: {
       reason,
       external_reference: externalReference,
       payer_email: payerEmail,
+      card_token_id: token,
       auto_recurring: {
         frequency: 1,
         frequency_type: 'months',
+        start_date: startDate.toISOString(),
         transaction_amount: amount,
         currency_id: 'BRL'
       },
       back_url: backUrl,
-      status: 'pending'
+      status: 'authorized'
     }
   });
 }
@@ -86,7 +139,7 @@ function validateWebhookSignature({ xSignature, xRequestId, dataId }) {
 const isNotFound = (err) => err?.status === 404 || err?.name === 'MPNotFoundError';
 
 module.exports = {
-  isConfigured, errorMessage, isNotFound,
-  createSubscription, getSubscription, cancelSubscription, updateSubscriptionAmount, getAuthorizedPayment, getPayment, getChargeback,
+  isConfigured, publicKey, errorMessage, isNotFound,
+  createPixPayment, createCardPayment, createCardSubscription, getSubscription, cancelSubscription, updateSubscriptionAmount, getAuthorizedPayment, getPayment, getChargeback,
   validateWebhookSignature
 };

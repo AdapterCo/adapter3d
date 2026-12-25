@@ -108,7 +108,7 @@ const userSchema = new mongoose.Schema({
     activeUntil: { type: Date, default: null },
     customerId: { type: String, default: '' },      // payer_id no Mercado Pago
     subscriptionId: { type: String, default: '' },  // id da preapproval
-    invoiceUrl: { type: String, default: '' },      // link de pagamento (init_point)
+    invoiceUrl: { type: String, default: '' },      // antigo link de pagamento (não é mais usado)
     // Pagamentos que liberaram meses. Permite desfazer exatamente o mês de um
     // pagamento estornado/contestado. Mantém só os mais recentes.
     payments: [{
@@ -139,7 +139,10 @@ const userSchema = new mongoose.Schema({
 
   // Resumo mensal por e-mail (dia 1). O lojista pode desligar em Estatísticas.
   emailReports: { type: Boolean, default: true },
-  reports: { lastMonthlySent: { type: String, default: '' } }, // 'AAAA-MM' já enviado
+  reports: {
+    lastMonthlySent: { type: String, default: '' }, // 'AAAA-MM' já enviado
+    lastRenewalNotice: { type: String, default: '' } // 'AAAA-MM-DD:etapa' do aviso de vencimento
+  },
 
   // Data em que aceitou os Termos de Uso e a Política de Privacidade (LGPD).
   // null em contas criadas antes do aceite obrigatório.

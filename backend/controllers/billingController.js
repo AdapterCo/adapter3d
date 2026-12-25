@@ -1,19 +1,9 @@
-const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const BillingEvent = require('../models/BillingEvent');
 const mp = require('../services/mercadopago');
-const { isPaidType, subscriptionState, endOfDayPlusMonths, planPrice, planOptions, normalizeTier, productLimit } = require('../utils/plans');
-const {
-  MIN_PASSWORD_LENGTH, EMAIL_COLLATION, normalizeEmail, isValidEmail,
-  normalizeSlug, isValidSlug, normalizeBrPhone, validateShipping
-} = require('../utils/validation');
-const { slugTakenByTag } = require('../utils/tagSlug');
-
-const signToken = (user) => jwt.sign({ user: { id: user.id, slug: user.slug, v: user.tokenVersion || 0 } }, process.env.JWT_SECRET, { expiresIn: '7d' });
-const publicUser = (u) => ({ id: u.id, slug: u.slug, email: u.email, name: u.name, profileType: u.profileType });
-const appUrl = () => (process.env.APP_URL || '').replace(/\/$/, '');
+const { isPaidType, subscriptionState, planPrice, planOptions, normalizeTier, productLimit } = require('../utils/plans');
+const { plainPayments, hasLiveSubscription, coverageFrom, creditPayment } = require('../services/subscriptionPayments');
+const { settlePayment, renewalWindowOpen, planReason } = require('./checkoutController');
 
 // GET /api/billing/prices — preços exibidos na página de assinatura.
 // menu/storefront: preço do plano básico (formato antigo, mantido para páginas
@@ -23,96 +13,9 @@ exports.prices = (req, res) => {
     menu: planPrice('menu'),
     storefront: planPrice('storefront'),
     plans: { menu: planOptions('menu'), storefront: planOptions('storefront') },
-    available: mp.isConfigured()
+    available: mp.isConfigured(),
+    publicKey: mp.publicKey() // formulário de cartão; vazia = só Pix
   });
-};
-
-// Descrição que o cliente vê no Mercado Pago. O limite da API é 60 caracteres
-// (acima disso a assinatura é recusada): com o maior link (32) e o plano de 100
-// dá exatamente 60. O corte cobre links antigos fora do padrão.
-const MAX_REASON = 60;
-const planReason = (user, tier) => `Adapter Cards (${tier} itens) - ${user.slug}`.slice(0, MAX_REASON);
-
-// Cria a assinatura (preapproval pendente) no Mercado Pago e devolve o link de pagamento.
-async function startSubscription(user, tier = productLimit(user)) {
-  const pre = await mp.createSubscription({
-    reason: planReason(user, tier),
-    payerEmail: user.email,
-    amount: planPrice(user.profileType, tier),
-    backUrl: `${appUrl()}/admin`,
-    externalReference: user.id
-  });
-  return { subscriptionId: pre.id, invoiceUrl: pre.init_point || '', customerId: pre.payer_id ? String(pre.payer_id) : '' };
-}
-
-// POST /api/billing/signup — cadastro de cardápio/vitrine com assinatura.
-exports.signup = async (req, res) => {
-  const b = req.body || {};
-  const profileType = b.profileType;
-  if (!isPaidType(profileType)) return res.status(400).json({ message: 'Escolha cardápio ou vitrine.' });
-  if (b.acceptTerms !== true) return res.status(400).json({ message: 'É preciso aceitar os Termos de Uso e a Política de Privacidade.' });
-  if (!mp.isConfigured()) return res.status(503).json({ message: 'Assinaturas indisponíveis no momento. Tente mais tarde.' });
-
-  const name = String(b.name || '').trim().slice(0, 80);
-  const email = normalizeEmail(b.email);
-  const slug = normalizeSlug(b.slug);
-  const phone = normalizeBrPhone(b.phone);
-  const password = typeof b.password === 'string' ? b.password : '';
-  const shipping = validateShipping(b.shipping);
-  const tier = normalizeTier(b.tier);
-
-  if (!name) return res.status(400).json({ message: 'Informe o nome do estabelecimento.' });
-  if (!isValidEmail(email)) return res.status(400).json({ message: 'E-mail inválido.' });
-  if (password.length < MIN_PASSWORD_LENGTH) return res.status(400).json({ message: `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.` });
-  if (!isValidSlug(slug)) return res.status(400).json({ message: 'Link inválido. Use de 3 a 32 letras minúsculas, números ou hífen.' });
-  if (!phone) return res.status(400).json({ message: 'WhatsApp inválido. Informe com DDD.' });
-  if (shipping.error) return res.status(400).json({ message: shipping.error });
-  if (planPrice(profileType, tier) === null) return res.status(400).json({ message: 'Plano indisponível. Escolha outro.' });
-
-  // Link antes do e-mail: com um link já usado (são públicos), a resposta não
-  // pode servir para testar de graça se um e-mail tem conta.
-  if (await User.findOne({ $or: [{ slug }, { previousSlugs: slug }] }).select('_id') || await slugTakenByTag(slug)) {
-    return res.status(400).json({ message: 'Este link já está em uso. Escolha outro.' });
-  }
-  if (await User.findOne({ email }).collation(EMAIL_COLLATION).select('_id')) {
-    return res.status(400).json({ message: 'Este e-mail já está em uso.' });
-  }
-
-  let user;
-  try {
-    user = await User.create({
-      // Conta sem tag: ID próprio (a tag física é vinculada depois, no /gestao).
-      id: `u-${crypto.randomBytes(5).toString('hex')}`,
-      email,
-      password: await bcrypt.hash(password, await bcrypt.genSalt(10)),
-      slug,
-      name,
-      profileType,
-      whatsapp: phone,
-      signupSource: 'subscription',
-      termsAcceptedAt: new Date(),
-      subscription: { status: 'pending', tier },
-      shipping: { ...shipping.value, status: 'pending' }
-    });
-  } catch (err) {
-    if (err?.code === 11000) return res.status(400).json({ message: 'E-mail ou link já em uso.' });
-    console.error('billing signup: erro ao criar usuário:', err);
-    return res.status(500).json({ message: 'Erro no servidor.' });
-  }
-
-  try {
-    const started = await startSubscription(user);
-    user.subscription.subscriptionId = started.subscriptionId;
-    user.subscription.invoiceUrl = started.invoiceUrl;
-    user.subscription.customerId = started.customerId;
-    await user.save();
-    res.status(201).json({ token: signToken(user), user: publicUser(user), invoiceUrl: started.invoiceUrl });
-  } catch (err) {
-    // Sem assinatura no Mercado Pago a conta não serve: desfaz o cadastro.
-    await User.deleteOne({ _id: user._id }).catch(() => {});
-    console.error('billing signup: erro no Mercado Pago:', mp.errorMessage(err));
-    res.status(502).json({ message: 'Não foi possível criar a assinatura agora. Tente novamente em instantes.' });
-  }
 };
 
 // GET /api/billing/me — situação da assinatura do lojista logado.
@@ -121,20 +24,8 @@ exports.me = async (req, res) => {
     const user = await User.findOne({ id: req.user.id }).select('profileType signupSource subscription shipping slug products._id');
     if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
     const state = subscriptionState(user);
-    const subId = user.subscription?.subscriptionId;
-    const hasSubscription = Boolean(subId) && user.subscription.status !== 'canceled';
-
-    // Link de pagamento só faz sentido enquanto o perfil não estiver pago.
-    let invoiceUrl = '';
-    if (hasSubscription && !state.active) {
-      invoiceUrl = user.subscription.invoiceUrl || '';
-      try {
-        const pre = await mp.getSubscription(subId);
-        if (pre?.init_point) invoiceUrl = pre.init_point;
-      } catch (e) {
-        console.warn('billing me: falha ao consultar assinatura no Mercado Pago:', mp.errorMessage(e));
-      }
-    }
+    // Cartão recusado e mês vencido: precisa pagar de novo, com Pix ou cartão.
+    const hasSubscription = state.active && hasLiveSubscription(user);
 
     res.json({
       ...state,
@@ -144,7 +35,9 @@ exports.me = async (req, res) => {
       productCount: (user.products || []).length,
       plans: isPaidType(user.profileType) ? planOptions(user.profileType) : [],
       hasSubscription,
-      invoiceUrl,
+      canPay: isPaidType(user.profileType) && !hasSubscription && mp.isConfigured(),
+      canPayPix: isPaidType(user.profileType) && !hasSubscription && renewalWindowOpen(state),
+      publicKey: mp.publicKey(),
       shipping: {
         status: user.shipping?.status || 'none',
         city: user.shipping?.city || '',
@@ -155,54 +48,6 @@ exports.me = async (req, res) => {
   } catch (error) {
     console.error('billing me error:', error);
     res.status(500).json({ message: 'Erro no servidor' });
-  }
-};
-
-// POST /api/billing/subscribe — (re)assinar: cancelados, vencidos ou contas
-// antigas que vão passar a pagar.
-exports.subscribe = async (req, res) => {
-  try {
-    const user = await User.findOne({ id: req.user.id });
-    if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
-    if (!isPaidType(user.profileType)) return res.status(400).json({ message: 'Este tipo de perfil não tem mensalidade.' });
-    if (!mp.isConfigured()) return res.status(503).json({ message: 'Assinaturas indisponíveis no momento.' });
-    if (user.subscription?.subscriptionId && user.subscription.status !== 'canceled') {
-      return res.status(400).json({ message: 'Você já tem uma assinatura. Use o botão de pagamento.' });
-    }
-
-    // Plano escolhido ao assinar (padrão: o atual). Precisa estar à venda e
-    // caber nos produtos já cadastrados.
-    const current = productLimit(user);
-    const tier = req.body?.tier === undefined ? current : Number(req.body.tier);
-    if (normalizeTier(tier) !== tier || planPrice(user.profileType, tier) === null) {
-      return res.status(400).json({ message: 'Plano indisponível.' });
-    }
-    const count = (user.products || []).length;
-    if (count > tier) {
-      return res.status(400).json({ message: `Você tem ${count} produtos. Remova ${count - tier} para assinar o plano de até ${tier}.` });
-    }
-
-    const wasActive = subscriptionState(user).active;
-    const keepsOnline = wasActive && Boolean(user.subscription.activeUntil);
-    const started = await startSubscription(user, tier);
-    user.subscription.subscriptionId = started.subscriptionId;
-    user.subscription.invoiceUrl = started.invoiceUrl;
-    if (started.customerId) user.subscription.customerId = started.customerId;
-    user.subscription.status = keepsOnline ? 'active' : 'pending';
-    // Quem continua no ar enquanto o pagamento não sai (cortesia) só ganha o
-    // limite maior quando o primeiro pagamento for aprovado (creditPayment).
-    // Quem fica aguardando pagamento está fora do ar: o plano já vale.
-    if (tier > current && keepsOnline) {
-      user.subscription.pendingTier = tier;
-    } else {
-      user.subscription.tier = tier;
-      user.subscription.pendingTier = null;
-    }
-    await user.save();
-    res.json({ invoiceUrl: started.invoiceUrl, tier: productLimit(user), pendingTier: user.subscription.pendingTier });
-  } catch (err) {
-    console.error('billing subscribe error:', mp.errorMessage(err));
-    res.status(502).json({ message: 'Não foi possível criar a assinatura agora. Tente novamente.' });
   }
 };
 
@@ -234,7 +79,7 @@ exports.changePlan = async (req, res) => {
     }
     if (live) {
       if (!mp.isConfigured()) return res.status(503).json({ message: 'Troca de plano indisponível no momento.' });
-      await mp.updateSubscriptionAmount(subId, { amount: price, reason: planReason(user, tier) });
+      await mp.updateSubscriptionAmount(subId, { amount: price, reason: planReason(user.slug, tier) });
     }
     await User.updateOne({ _id: user._id }, { $set: { 'subscription.tier': tier, 'subscription.pendingTier': null } });
     const brl = price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -247,7 +92,7 @@ exports.changePlan = async (req, res) => {
     });
   } catch (err) {
     console.error('billing changePlan error:', mp.errorMessage(err));
-    res.status(502).json({ message: 'Não foi possível mudar o plano agora. Tente novamente.' });
+    res.status(503).json({ message: 'Não foi possível mudar o plano agora. Tente novamente.' });
   }
 };
 
@@ -266,46 +111,12 @@ exports.cancel = async (req, res) => {
       : 'Assinatura cancelada.' });
   } catch (err) {
     console.error('billing cancel error:', mp.errorMessage(err));
-    res.status(502).json({ message: 'Não foi possível cancelar agora. Tente novamente.' });
+    res.status(503).json({ message: 'Não foi possível cancelar agora. Tente novamente.' });
   }
 };
 
 // Status de pagamento que desfazem o mês liberado: estorno e contestação.
 const REVOKED_STATUSES = new Set(['refunded', 'charged_back']);
-const MAX_PAYMENTS_KEPT = 24;
-
-const plainPayments = (user) => (user.subscription?.payments || []).map(p => (p.toObject ? p.toObject() : { ...p }));
-
-// Fim do período coberto pelos pagamentos que não foram estornados.
-function coverageFrom(payments) {
-  const valid = payments.filter(p => !p.revokedAt && p.coveredUntil);
-  return valid.length ? new Date(Math.max(...valid.map(p => new Date(p.coveredUntil).getTime()))) : null;
-}
-
-// Registra um pagamento aprovado: libera 1 mês a partir da data da cobrança.
-// Idempotente: o mesmo pagamento nunca libera dois meses.
-async function creditPayment(user, { paymentId, invoiceId, chargeDate }) {
-  const payments = plainPayments(user);
-  if (payments.some(p => p.paymentId === paymentId)) return;
-  payments.push({ paymentId, invoiceId, chargeDate, coveredUntil: endOfDayPlusMonths(chargeDate, 1), revokedAt: null, revokeReason: '' });
-  const kept = payments.slice(-MAX_PAYMENTS_KEPT);
-  const fromPayments = coverageFrom(kept);
-  const current = user.subscription.activeUntil;
-  const activeUntil = current && fromPayments && current > fromPayments ? current : fromPayments;
-  const set = {
-    'subscription.payments': kept,
-    'subscription.activeUntil': activeUntil,
-    'subscription.status': user.subscription.status === 'canceled' ? 'canceled' : 'active',
-    'subscription.invoiceUrl': ''
-  };
-  // Plano maior escolhido na assinatura: passa a valer com o pagamento aprovado.
-  if (user.subscription.pendingTier) {
-    set['subscription.tier'] = user.subscription.pendingTier;
-    set['subscription.pendingTier'] = null;
-  }
-  await User.updateOne({ _id: user._id }, { $set: set });
-}
-
 // Estorno ou contestação de um pagamento: desfaz o mês que ele liberou (o
 // perfil sai do ar na hora, salvo se houver outro mês pago e não estornado),
 // cancela a assinatura no Mercado Pago e registra a data para o /gestao.
@@ -387,9 +198,11 @@ exports.webhook = async (req, res) => {
         userId = await revokePayment(String(inv.payment.id), payStatus);
       }
     } else if (type === 'payment') {
-      // Estorno de pagamento (o aviso de aprovação vem por subscription_authorized_payment).
+      // Pix ou cartão pagos dentro do site, e estornos. A aprovação das
+      // mensalidades no cartão vem por subscription_authorized_payment.
       const pay = await mp.getPayment(dataId);
       if (REVOKED_STATUSES.has(pay?.status)) userId = await revokePayment(String(pay.id), pay.status);
+      else userId = await settlePayment(pay);
     } else if (type === 'chargebacks' || type === 'topic_chargebacks_wh') {
       // Contestação aberta pelo cliente no cartão.
       const cb = await mp.getChargeback(dataId);

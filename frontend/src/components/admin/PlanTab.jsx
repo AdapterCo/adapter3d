@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CreditCard, ExternalLink, RefreshCw, Truck, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
+import { CreditCard, RefreshCw, Truck, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
 import api from '../../services/api';
+import PaymentPanel from '../billing/PaymentPanel';
 
 const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
@@ -24,6 +25,7 @@ export default function PlanTab({ onServerUpdate }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [payTier, setPayTier] = useState(null); // plano sendo pago (tela aberta)
 
   const load = useCallback(async () => {
     try {
@@ -40,17 +42,12 @@ export default function PlanTab({ onServerUpdate }) {
   // Carregamento de dados ao montar/mudar filtro (padrão de busca de dados).
   useEffect(() => { load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
 
-  // tier opcional: assinar já num plano maior (escolhido na lista de planos).
-  const subscribe = async (tier) => {
-    setBusy(true); setError(''); setMsg('');
-    try {
-      const res = await api.post('/billing/subscribe', tier ? { tier } : {});
-      if (res.data.invoiceUrl) window.open(res.data.invoiceUrl, '_blank', 'noopener');
-      if (res.data.tier) onServerUpdate?.({ productLimit: res.data.tier });
-      await load();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Não foi possível assinar agora.');
-    } finally { setBusy(false); }
+  // Pagamento confirmado: fecha a tela de pagamento e recarrega a situação.
+  const paid = async (tier, message) => {
+    setPayTier(null);
+    setMsg(message || 'Pagamento confirmado! Seu perfil está no ar.');
+    onServerUpdate?.({ productLimit: tier });
+    await load();
   };
 
   const cancel = async () => {
@@ -68,15 +65,10 @@ export default function PlanTab({ onServerUpdate }) {
   // Troca de plano (quantidade de produtos).
   const changePlan = async (opt) => {
     const up = opt.tier > info.tier;
-    // Sem assinatura ativa, aumentar = assinar já no plano maior (o limite
-    // maior só existe com cobrança no Mercado Pago).
+    // Sem renovação no cartão, aumentar = pagar um mês do plano maior.
     if (up && !info.hasSubscription) {
-      const online = info.status === 'active' || info.status === 'legacy';
-      const note = online && info.activeUntil
-        ? ' O limite maior é liberado assim que o primeiro pagamento for aprovado.'
-        : '';
-      if (!window.confirm(`Assinar o plano de até ${opt.tier} produtos por ${brl(opt.price)}/mês?${note}`)) return;
-      await subscribe(opt.tier);
+      setError(''); setMsg('');
+      setPayTier(opt.tier);
       return;
     }
     const text = info.hasSubscription
@@ -99,8 +91,11 @@ export default function PlanTab({ onServerUpdate }) {
   if (!info.required) return <p className="text-gray-600">Este tipo de perfil não tem mensalidade.</p>;
 
   const st = STATUS[info.status] || STATUS.pending;
-  const needsSubscription = !info.hasSubscription && info.status !== 'legacy';
-  const legacyCanSubscribe = info.status === 'legacy' && !info.hasSubscription;
+  const online = info.status === 'active' || info.status === 'legacy';
+  const pay = payTier === null ? null : info.plans.find(p => p.tier === payTier) || { tier: info.tier, price: info.price };
+  const upgrading = pay && pay.tier > info.tier;
+  // Mês já pago: cadastrar o cartão só liga a renovação, sem cobrar agora.
+  const cardChargesNow = pay && (upgrading || info.status !== 'active');
 
   return (
     <div className="space-y-6 max-w-xl">
@@ -117,28 +112,49 @@ export default function PlanTab({ onServerUpdate }) {
         {info.status === 'active' && (
           <p className="text-sm text-gray-600">
             {info.canceled ? 'Renovação cancelada. ' : ''}Seu perfil está no ar até <strong>{fmtDate(info.activeUntil)}</strong>
-            {info.canceled ? '.' : ' e renova automaticamente.'}
+            {info.hasSubscription ? ' e renova automaticamente no cartão.' : info.canceled ? '.' : '. Renove antes para não sair do ar.'}
           </p>
         )}
-        {info.status === 'pending' && <p className="text-sm text-amber-800">Seu perfil entra no ar assim que o primeiro pagamento for confirmado.</p>}
-        {info.status === 'expired' && <p className="text-sm text-red-700">Seu perfil está <strong>fora do ar</strong> desde {fmtDate(info.activeUntil)}. Pague a fatura para voltar.</p>}
-        {info.status === 'canceled' && <p className="text-sm text-gray-700">Assinatura cancelada. Seu perfil está fora do ar. Assine de novo para voltar.</p>}
+        {info.status === 'pending' && <p className="text-sm text-amber-800">Pague o primeiro mês para colocar seu perfil no ar.</p>}
+        {info.status === 'expired' && <p className="text-sm text-red-700">Seu perfil está <strong>fora do ar</strong> desde {fmtDate(info.activeUntil)}. Pague o mês para voltar na hora.</p>}
+        {info.status === 'canceled' && <p className="text-sm text-gray-700">Assinatura cancelada. Seu perfil está fora do ar. Pague um mês para voltar.</p>}
         {info.status === 'legacy' && <p className="text-sm text-gray-600">Sua conta é anterior às assinaturas e continua no ar.</p>}
 
-        {info.invoiceUrl && (
-          <a href={info.invoiceUrl} target="_blank" rel="noopener noreferrer"
-            className="w-full flex items-center justify-center gap-2 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold">
-            <ExternalLink className="w-4 h-4" /> Pagar no Mercado Pago
-          </a>
+        {info.canPay && !pay && (
+          <button onClick={() => { setError(''); setMsg(''); setPayTier(info.tier); }}
+            className={`w-full py-3 rounded-lg font-semibold ${online ? 'border text-gray-800 hover:bg-gray-50' : 'bg-green-600 hover:bg-green-700 text-white'}`}>
+            {info.status === 'legacy' ? 'Assinar agora' : !online ? `Pagar ${brl(info.price)} e voltar ao ar` : info.canPayPix ? 'Renovar com Pix ou cartão' : 'Ativar renovação no cartão'}
+          </button>
         )}
 
-        {(needsSubscription || legacyCanSubscribe) && (
-          <div className="space-y-2 pt-2 border-t">
-            <p className="text-sm text-gray-700">{legacyCanSubscribe ? 'Quer ativar a assinatura mensal?' : 'Assine para colocar seu perfil no ar:'}</p>
-            <button onClick={() => subscribe()} disabled={busy}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-60">
-              {busy ? 'Gerando cobrança...' : 'Assinar agora'}
-            </button>
+        {pay && (
+          <div className="space-y-3 pt-3 border-t">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-gray-900">Até {pay.tier} produtos · {brl(pay.price)}/mês</p>
+                {upgrading && <p className="text-sm text-gray-500">O novo limite vale assim que o pagamento for aprovado, e você ganha mais 1 mês.</p>}
+              </div>
+              <button onClick={() => setPayTier(null)} className="text-sm text-gray-500 hover:underline">Fechar</button>
+            </div>
+            {!info.publicKey && !upgrading && !info.canPayPix ? (
+              <p className="text-sm text-gray-600">Seu mês já está pago. A renovação por Pix abre 10 dias antes do vencimento.</p>
+            ) : (
+              <PaymentPanel
+                key={pay.tier}
+                amount={pay.price}
+                publicKey={info.publicKey}
+                allowPix={upgrading || info.canPayPix}
+                cardNote={cardChargesNow ? undefined : `Nada é cobrado agora: seu mês já está pago. A primeira cobrança de ${brl(pay.price)} será em ${fmtDate(info.activeUntil)}.`}
+                cardLabel={cardChargesNow ? undefined : 'Ativar renovação automática'}
+                createPix={() => api.post('/billing/pix', { tier: pay.tier }).then(r => r.data)}
+                checkPix={(p) => api.get(`/billing/pix/${p.paymentId}`).then(r => r.data)}
+                payCard={async (card) => {
+                  const { data } = await api.post('/billing/card', { tier: pay.tier, card });
+                  await paid(data.status === 'done' ? pay.tier : info.tier, data.message);
+                }}
+                onPaid={() => paid(pay.tier)}
+              />
+            )}
           </div>
         )}
 

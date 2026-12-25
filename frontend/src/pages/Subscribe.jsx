@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { UtensilsCrossed, ShoppingBag, CheckCircle2, ExternalLink, Truck } from 'lucide-react';
+import { UtensilsCrossed, ShoppingBag, CheckCircle2, ArrowLeft, Clock, Truck } from 'lucide-react';
 import api from '../services/api';
 import TermsCheckbox from '../components/TermsCheckbox';
+import PaymentPanel from '../components/billing/PaymentPanel';
 
 const TYPES = [
   { value: 'menu', label: 'Cardápio digital', icon: UtensilsCrossed, desc: 'Para restaurantes, lanchonetes, açaí, food trucks. Pedidos pelo WhatsApp.' },
@@ -29,7 +30,9 @@ export default function Subscribe() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState(null); // { invoiceUrl }
+  // 'form' -> 'pay' -> 'done' | 'review' (cartão em análise) | 'login'
+  const [step, setStep] = useState('form');
+  const [autoRenew, setAutoRenew] = useState(false);
   const [tier, setTier] = useState(Number(params.get('plano')) || 30);
 
   // Planos à venda para o tipo escolhido: [{ tier, price }]. Se o plano marcado
@@ -68,55 +71,98 @@ export default function Subscribe() {
     } catch { /* digita manualmente */ }
   };
 
+  const payload = () => ({
+    profileType: type,
+    name: f.name.trim(),
+    slug: f.slug,
+    email: f.email.trim(),
+    password: f.password,
+    phone: onlyDigits(f.phone),
+    shipping: { ...addr, postalCode: onlyDigits(addr.postalCode) },
+    tier: chosen?.tier || 30,
+    acceptTerms: true // o formulário só envia com o checkbox marcado
+  });
+
+  // Só confere os dados. A conta é criada depois do pagamento aprovado.
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     if (f.password.length < 8) return setError('A senha precisa ter pelo menos 8 caracteres.');
     setLoading(true);
     try {
-      const res = await api.post('/billing/signup', {
-        profileType: type,
-        name: f.name.trim(),
-        slug: f.slug,
-        email: f.email.trim(),
-        password: f.password,
-        phone: onlyDigits(f.phone),
-        shipping: { ...addr, postalCode: onlyDigits(addr.postalCode) },
-        tier: chosen?.tier || 30,
-        acceptTerms: true // o formulário só envia com o checkbox marcado
-      });
-      localStorage.setItem('token', res.data.token);
-      localStorage.setItem('user', JSON.stringify(res.data.user));
-      setDone({ invoiceUrl: res.data.invoiceUrl });
+      await api.post('/billing/checkout/check', payload());
+      setStep('pay');
+      window.scrollTo(0, 0);
     } catch (err) {
-      setError(err.response?.data?.message || 'Não foi possível concluir. Tente novamente.');
+      setError(err.response?.data?.message || 'Não foi possível continuar. Verifique a internet e tente novamente.');
     } finally {
       setLoading(false);
     }
   };
 
+  const paid = (r) => {
+    if (r.login) return setStep('login');
+    localStorage.setItem('token', r.token);
+    localStorage.setItem('user', JSON.stringify(r.user));
+    setAutoRenew(r.autoRenew);
+    setStep('done');
+  };
+
   const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none';
   const label = 'block text-sm font-medium text-gray-700 mb-1';
 
-  if (done) {
+  const product = type === 'menu' ? 'cardápio' : 'vitrine';
+
+  if (step === 'pay') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-10 px-4">
+        <div className="bg-white rounded-2xl shadow-xl max-w-md mx-auto p-6 sm:p-8 space-y-5">
+          <button type="button" onClick={() => setStep('form')} className="text-sm text-gray-600 inline-flex items-center gap-1 hover:underline">
+            <ArrowLeft className="w-4 h-4" /> Voltar e corrigir os dados
+          </button>
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">Como você quer pagar?</h1>
+            <p className="text-sm text-gray-600 mt-1">{f.name.trim()} · até {chosen?.tier} produtos · <strong>{brl(chosen?.price)}/mês</strong></p>
+          </div>
+          <PaymentPanel
+            amount={chosen?.price}
+            publicKey={prices?.publicKey}
+            createPix={() => api.post('/billing/checkout/pix', payload()).then(r => r.data)}
+            checkPix={(p) => api.post(`/billing/checkout/${p.checkoutId}/status`, { key: p.key }).then(r => r.data)}
+            payCard={async (card) => {
+              const { data } = await api.post('/billing/checkout/card', { ...payload(), card });
+              if (data.status === 'done') paid(data); else setStep('review');
+            }}
+            onPaid={paid}
+          />
+          <p className="text-xs text-gray-500 text-center">Sua conta é criada assim que o pagamento for aprovado.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (step !== 'form') {
+    const view = {
+      done: { icon: CheckCircle2, color: 'text-green-600', title: 'Pagamento confirmado!', text: `Sua conta está criada e seu link já funciona. Agora é só montar ${type === 'menu' ? 'o cardápio' : 'a vitrine'}.` },
+      review: { icon: Clock, color: 'text-amber-500', title: 'Pagamento em análise', text: 'O cartão está analisando a compra. Sua conta é criada assim que for aprovada, e avisamos por e-mail. Não precisa pagar de novo.' },
+      login: { icon: CheckCircle2, color: 'text-green-600', title: 'Pagamento confirmado!', text: 'Já existe uma conta com este e-mail. Entre com a senha dela para acessar o painel.' }
+    }[step];
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 text-center space-y-4">
-          <CheckCircle2 className="w-14 h-14 mx-auto text-green-600" />
-          <h1 className="text-xl font-bold text-gray-900">Conta criada!</h1>
-          <p className="text-gray-600">Falta só pagar a primeira mensalidade. Assim que o pagamento for confirmado, seu {type === 'menu' ? 'cardápio' : 'vitrine'} entra no ar automaticamente.</p>
-          {done.invoiceUrl ? (
-            <a href={done.invoiceUrl} target="_blank" rel="noopener noreferrer"
-              className="w-full flex items-center justify-center gap-2 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold">
-              <ExternalLink className="w-5 h-5" /> Pagar agora no Mercado Pago
-            </a>
-          ) : (
-            <p className="text-sm text-amber-700">A fatura está sendo gerada. Você encontra o botão de pagamento no painel, na aba Plano.</p>
+          <view.icon className={`w-14 h-14 mx-auto ${view.color}`} />
+          <h1 className="text-xl font-bold text-gray-900">{view.title}</h1>
+          <p className="text-gray-600">{view.text}</p>
+          {step === 'done' && (
+            <>
+              <p className="text-sm text-gray-500">{autoRenew ? 'A renovação no cartão é automática.' : 'Avisamos por e-mail antes de vencer. Você renova pelo painel, na aba Plano.'}</p>
+              <p className="text-sm text-gray-500 flex items-center justify-center gap-1"><Truck className="w-4 h-4" /> Sua tag será enviada para o endereço informado.</p>
+              <button onClick={() => navigate('/admin')} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">
+                Montar {type === 'menu' ? 'meu' : 'minha'} {product}
+              </button>
+            </>
           )}
-          <p className="text-sm text-gray-500 flex items-center justify-center gap-1"><Truck className="w-4 h-4" /> Sua tag será enviada para o endereço informado.</p>
-          <button onClick={() => navigate('/admin')} className="w-full py-3 border rounded-lg font-medium text-gray-700 hover:bg-gray-50">
-            Ir para o painel e montar meu {type === 'menu' ? 'cardápio' : 'vitrine'}
-          </button>
+          {step === 'login' && <Link to="/" className="block w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">Entrar</Link>}
         </div>
       </div>
     );
@@ -242,9 +288,9 @@ export default function Subscribe() {
 
           <button type="submit" disabled={loading || prices?.available === false}
             className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-60">
-            {loading ? 'Criando sua conta...' : `Criar conta e pagar ${chosen ? brl(chosen.price) + '/mês' : ''}`}
+            {loading ? 'Conferindo...' : `Continuar para o pagamento${chosen ? ` (${brl(chosen.price)}/mês)` : ''}`}
           </button>
-          <p className="text-xs text-gray-500 text-center">Renovação mensal automática. Cancele quando quiser pelo painel.</p>
+          <p className="text-xs text-gray-500 text-center">Pix ou cartão, sem sair do site. Sem fidelidade.</p>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-600">Já tem conta? <Link to="/" className="text-blue-600 hover:underline">Entrar</Link></p>

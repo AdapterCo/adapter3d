@@ -9,6 +9,7 @@ const googleReviewController = require('../controllers/googleReviewController');
 const statsController = require('../controllers/statsController');
 const ogController = require('../controllers/ogController');
 const billingController = require('../controllers/billingController');
+const checkoutController = require('../controllers/checkoutController');
 const customerController = require('../controllers/customerController');
 const auth = require('../middleware/authMiddleware');
 const adminAuth = require('../middleware/adminAuth');
@@ -121,12 +122,23 @@ router.post('/customers/:id/discard', auth, customerController.discard);
 
 // Assinaturas (cardápio/vitrine) via Mercado Pago.
 router.get('/billing/prices', billingController.prices);
-router.post('/billing/signup', rateLimit({
-  windowMs: 60 * 60 * 1000, max: 10,
-  message: 'Muitas tentativas de cadastro. Tente novamente mais tarde.'
-}), billingController.signup);
+// Pagamento dentro do site: a conta só é criada depois de aprovado.
+const checkoutLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 30,
+  message: 'Muitas tentativas de pagamento. Tente novamente mais tarde.'
+});
+const statusLimit = rateLimit({ // a tela consulta a cada 5 s
+  windowMs: 60 * 1000, max: 60,
+  message: 'Muitas consultas. Aguarde um instante.'
+});
+router.post('/billing/checkout/check', checkoutLimit, checkoutController.signupCheck);
+router.post('/billing/checkout/pix', checkoutLimit, checkoutController.signupPix);
+router.post('/billing/checkout/card', checkoutLimit, checkoutController.signupCard);
+router.post('/billing/checkout/:id/status', statusLimit, checkoutController.signupStatus);
+router.post('/billing/pix', auth, checkoutLimit, checkoutController.renewPix);
+router.get('/billing/pix/:paymentId', auth, statusLimit, checkoutController.renewStatus);
+router.post('/billing/card', auth, checkoutLimit, checkoutController.renewCard);
 router.get('/billing/me', auth, billingController.me);
-router.post('/billing/subscribe', auth, billingController.subscribe);
 router.post('/billing/cancel', auth, billingController.cancel);
 router.post('/billing/plan', auth, billingController.changePlan);
 router.post('/billing/webhook', billingController.webhook);
