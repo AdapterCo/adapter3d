@@ -45,7 +45,7 @@ const productSchema = new mongoose.Schema({
   description: { type: String, trim: true, maxlength: 500, default: '' },
   compareAtPrice: { type: Number, min: 0, default: 0 }, // preço "de" (riscado) quando > price
   soldOut: { type: Boolean, default: false }, // aparece, mas não pode ser pedido
-  // Página do produto: fotos além da principal, vídeo e ficha técnica.
+  // Página do produto: fotos além da principal, vídeo e detalhes.
   gallery: {
     type: [{ type: String, maxlength: 500 }],
     default: [],
@@ -61,7 +61,7 @@ const productSchema = new mongoose.Schema({
       value: { type: String, trim: true, maxlength: 120, default: '' }
     }, { _id: false })],
     default: [],
-    validate: { validator: (a) => a.length <= MAX_SPECS, message: `Máximo de ${MAX_SPECS} linhas na ficha técnica de cada produto.` }
+    validate: { validator: (a) => a.length <= MAX_SPECS, message: `Máximo de ${MAX_SPECS} linhas nos detalhes de cada produto.` }
   },
   // Variações e adicionais: ex. "Tamanho" (escolha 1) e "Adicionais" (até 3).
   optionGroups: {

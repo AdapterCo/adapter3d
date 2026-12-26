@@ -1,4 +1,4 @@
-// Página do produto: fotos extras, vídeo e ficha técnica.
+// Página do produto: fotos extras, vídeo e detalhes.
 
 const MAX_GALLERY = 8; // além da foto principal
 const MAX_SPECS = 20;

@@ -22,7 +22,7 @@ export const SoldOutBadge = ({ className = '' }) => (
 );
 
 // Detalhe do produto: foto, descrição, variações/adicionais e quantidade.
-// Com mais fotos, vídeo ou ficha técnica, vira uma página inteira.
+// Com mais fotos, vídeo ou detalhes, vira uma página inteira.
 // Sem carrinho ativo, oferece o WhatsApp com as opções escolhidas.
 export default function ProductModal({ product, data, cart, buttonStyle, accentColor, onClose }) {
   const [qty, setQty] = useState(1);
@@ -31,7 +31,8 @@ export default function ProductModal({ product, data, cart, buttonStyle, accentC
   const groups = groupsOf(product);
   const photos = [...new Set([product.image, ...(product.gallery || [])].filter(Boolean))];
   const video = parseVideo(product.video);
-  const specs = product.specs || [];
+  const specs = (product.specs || []).filter(s => s.value?.trim());
+  const isMenu = data.profileType === 'menu';
   const isPage = photos.length > 1 || !!video || specs.length > 0;
 
   // Na página inteira, o "voltar" do celular volta para a loja em vez de sair.
@@ -74,7 +75,8 @@ export default function ProductModal({ product, data, cart, buttonStyle, accentC
 
   const whatsappLink = () => {
     const opts = optionsLabel(product, chosen);
-    const intro = cameFromQr() ? 'Olá! Vi na vitrine da loja' : 'Olá! Tenho interesse em';
+    const place = isMenu ? 'no cardápio' : 'na loja';
+    const intro = cameFromQr() ? `Olá! Vi ${place}` : isMenu ? 'Olá! Quero saber mais sobre' : 'Olá! Tenho interesse em';
     const link = data.slug && !data._preview ? `\n${productUrl(data.slug, product._id)}` : '';
     return buildWhatsappLink(data.whatsapp, `${intro}: ${product.name}${opts ? ` (${opts})` : ''} - ${centsToBRL(price)}${link}`);
   };
@@ -130,7 +132,7 @@ export default function ProductModal({ product, data, cart, buttonStyle, accentC
   const interestButton = (primary) => (
     <a href={whatsappLink()} target="_blank" rel="noopener noreferrer"
       className={`w-full flex items-center justify-center p-3 rounded-xl font-semibold ${primary ? 'shadow-sm' : 'border border-gray-300 text-gray-800 hover:bg-gray-50'}`} style={primary ? buttonStyle : undefined}>
-      <MessageCircle className="w-5 h-5 mr-2" /> {isPage ? 'Tenho interesse' : 'Comprar via WhatsApp'}
+      <MessageCircle className="w-5 h-5 mr-2" /> {!isPage ? 'Comprar via WhatsApp' : isMenu ? 'Perguntar no WhatsApp' : 'Tenho interesse'}
     </a>
   );
 
@@ -173,7 +175,7 @@ export default function ProductModal({ product, data, cart, buttonStyle, accentC
               {options}
               {specs.length > 0 && (
                 <section>
-                  <h3 className="font-semibold text-gray-900 mb-1">Ficha técnica</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1">Detalhes</h3>
                   <dl className="divide-y text-sm">
                     {specs.map((s, i) => (
                       <div key={i} className="flex justify-between gap-4 py-2.5">

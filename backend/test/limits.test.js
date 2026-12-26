@@ -51,7 +51,7 @@ test('página do produto: vídeo de outro site e listas grandes são recusados',
     assert.match(await reject(one({ video: url })), /YouTube ou do Instagram/, url);
   assert.match(await reject(one({ gallery: Array.from({ length: 9 }, (_, i) => `https://a.b/${i}`) })), /9 fotos/);
   assert.match(await reject(one({ specs: Array(21).fill({ name: 'a', value: 'b' }) })), /20 linhas/);
-  assert.match(await reject(one({ specs: [{ name: 'a', value: 'b'.repeat(121) }] })), /ficha técnica/);
+  assert.match(await reject(one({ specs: [{ name: 'a', value: 'b'.repeat(121) }] })), /detalhes/);
   const ok = one({ video: 'https://youtu.be/dQw4w9WgXcQ?si=x', gallery: ['https://a.b/1'], specs: [{ name: 'a', value: 'b' }] });
   assert.equal(new User({ id: 'x', email: 'e', password: 'p', slug: 's', profileType: 'storefront', ...ok }).validateSync(), undefined);
 });

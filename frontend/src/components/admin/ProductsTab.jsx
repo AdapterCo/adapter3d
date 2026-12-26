@@ -204,7 +204,7 @@ export default function ProductsTab({ data, setData }) {
                   placeholder="Descrição (opcional): ingredientes, tamanho, detalhes"
                   className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                 />
-                <ProductPageEditor product={p} onChange={(change) => patchProduct(p._id, change)} onPrintQr={() => printer.current.print([p])} />
+                <ProductPageEditor product={p} products={products} isMenu={data.profileType === 'menu'} onChange={(change) => patchProduct(p._id, change)} onPrintQr={() => printer.current.print([p])} />
                 <OptionGroupsEditor groups={p.optionGroups || []} onChange={(g) => updateProduct(index, 'optionGroups', g)} />
               </div>
 
