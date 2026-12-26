@@ -54,6 +54,34 @@ t('API publica so com campos permitidos', async () => {
   assert(!j.orderSettings.coupons);
   console.log('   campos:', Object.keys(j).join(','));
 });
+t('Pagina do produto: salva limpo, sai na API publica e na previa do QR', async () => {
+  d.subscription.activeUntil = new Date(Date.now() + 864e5 * 9);
+  const token = jwt.sign({ user: { id: 'u1', v: 0 } }, 'teste');
+  const id = 'a'.repeat(24);
+  const product = {
+    _id: id,
+    name: 'Scooter X',
+    price: 799000,
+    image: 'https://a.b/1.webp',
+    gallery: ['https://a.b/1.webp', 'https://a.b/2.webp', 'https://a.b/2.webp', 'javascript:alert(1)'],
+    video: ' youtu.be/dQw4w9WgXcQ ',
+    specs: [{ name: ' Autonomia ', value: '60 km' }, { name: '', value: ' ' }]
+  };
+  const before = d.products;
+  const r = await fetch(base + '/users/u1', {
+    method: 'PUT',
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify({ products: [product] })
+  });
+  assert.equal(r.status, 200, await r.clone().text());
+  const pub = (await (await fetch(base + '/users/slug/bella')).json()).products[0];
+  assert.deepEqual(pub.gallery, ['https://a.b/2.webp']);
+  assert.equal(pub.video, 'https://youtu.be/dQw4w9WgXcQ');
+  assert.deepEqual(pub.specs, [{ name: 'Autonomia', value: '60 km' }]);
+  const og = await (await fetch(base + `/og/tag/u1?p=${id}&qr=1`)).text();
+  assert.match(og, /og:title" content="Scooter X/);
+  db.User.find((u) => u.id === 'u1').products = before;
+});
 t('Upload de foto com as bibliotecas novas', async () => {
   const tok = jwt.sign({ user: { id: 'u1', v: 0 } }, 'teste');
   const img = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: 'red' } })

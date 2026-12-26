@@ -12,6 +12,7 @@ import GoogleReviewButton from '../components/GoogleReviewButton';
 import DirectionsButton from '../components/DirectionsButton';
 import { copyText } from '../services/feedback';
 import { setProfileMeta, setRouteMeta } from '../services/pageMeta';
+import { readProductParam } from '../utils/productLink';
 
 // Brand icons (lucide-react 1.16 doesn't ship these — inline SVGs keep the build working)
 const Instagram = ({ className }) => (
@@ -70,6 +71,11 @@ export default function PublicCard({ previewData }) {
     if (!data || data._preview || visitSent.current) return;
     visitSent.current = true;
     track(data, 'visit', { source: fromTag ? 'tag' : 'link' });
+    // Chegou direto em um produto (link ou QR da vitrine): conta como visto.
+    const productId = readProductParam();
+    if (productId && (data.products || []).some(p => String(p._id) === productId && p.isVisible !== false)) {
+      track(data, 'product_view', { target: productId });
+    }
   }, [data, fromTag]);
 
   const onClickCapture = (e) => trackClick(e, data);

@@ -5,6 +5,14 @@ import { copyText } from '../services/feedback';
 
 export const productUrl = (slug, productId) => `${window.location.origin}/${slug}?p=${encodeURIComponent(productId)}`;
 
+// Endereço permanente (o da tag) usado nos QRs impressos: continua valendo se o
+// lojista trocar o link. qr=1 avisa na mensagem que a pessoa viu na vitrine.
+export const productQrUrl = (tagId, productId) => `${window.location.origin}/tag/${encodeURIComponent(tagId)}?p=${encodeURIComponent(productId)}&qr=1`;
+
+export function cameFromQr() {
+  try { return new URLSearchParams(window.location.search).get('qr') === '1'; } catch { return false; }
+}
+
 export function readProductParam() {
   try { return new URLSearchParams(window.location.search).get('p') || null; } catch { return null; }
 }

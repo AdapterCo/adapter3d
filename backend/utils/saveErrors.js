@@ -14,6 +14,8 @@ function missingNames(updates) {
 
 const LABELS = [
   [/^products.*\.description/, 'descrição do produto'],
+  [/^products.*specs/, 'ficha técnica do produto'],
+  [/^products.*video/, 'vídeo do produto'],
   [/^products.*optionGroups/, 'variações e adicionais do produto'],
   [/^products.*\.name/, 'nome do produto'],
   [/^products.*[pP]rice/, 'preço do produto'],

@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { Trash2, ArrowUp, ArrowDown, ImageIcon, Eye, EyeOff, Sparkles, Ban, ChevronDown, ChevronUp, Plus, GripVertical } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Trash2, ArrowUp, ArrowDown, ImageIcon, Eye, EyeOff, Sparkles, Ban, ChevronDown, ChevronUp, Plus, GripVertical, QrCode } from 'lucide-react';
 import useDragReorder, { moveItem } from '../../hooks/useDragReorder';
 import api from '../../services/api';
 import { centsToInput, inputToCents, newObjectId } from './utils';
 import { askConfirm, toastError } from '../../services/feedback';
+import ProductPageEditor from './ProductPageEditor';
+import ProductQrPrinter from './ProductQrPrinter';
 
 // Limite padrão; o real vem do plano (data.productLimit: 30, 50 ou 100).
 const DEFAULT_MAX_PRODUCTS = 30;
@@ -13,6 +15,9 @@ export default function ProductsTab({ data, setData }) {
   const categories = data.categories || [];
   const MAX_PRODUCTS = data.productLimit || DEFAULT_MAX_PRODUCTS;
   const atLimit = products.length >= MAX_PRODUCTS;
+
+  const printer = useRef(null);
+  const printable = products.filter(p => p.isVisible !== false && p.name);
 
   const addProduct = () => {
     if (atLimit) return;
@@ -26,6 +31,12 @@ export default function ProductsTab({ data, setData }) {
     const next = products.map((p, i) => (i === index ? { ...p, [field]: value } : p));
     setData({ ...data, products: next });
   };
+
+  // Aceita um patch ou uma função (produto atual -> patch), aplicada pelo _id.
+  const patchProduct = (_id, change) => setData(prev => ({
+    ...prev,
+    products: prev.products.map(p => (p._id === _id ? { ...p, ...(typeof change === 'function' ? change(p) : change) } : p))
+  }));
 
   const drag = useDragReorder((from, to) => setData(prev => ({ ...prev, products: moveItem(prev.products || [], from, to) })));
 
@@ -64,19 +75,27 @@ export default function ProductsTab({ data, setData }) {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="flex justify-between items-center border-b pb-2">
+      <ProductQrPrinter ref={printer} data={data} />
+      <div className="flex flex-wrap gap-2 justify-between items-center border-b pb-2">
         <div>
           <h3 className="font-semibold text-lg">Produtos</h3>
           <p className="text-xs text-gray-500 mt-0.5">
             {products.length} / {MAX_PRODUCTS} produtos{atLimit && data.subscriptionState?.required ? ' · precisa de mais? Mude de plano na aba 💳 Plano' : ''}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {printable.length > 1 && (
+          <button type="button" onClick={() => printer.current.print(printable)} className="text-sm font-medium px-3 py-1.5 rounded-lg border hover:bg-gray-50 inline-flex items-center gap-1.5">
+            <QrCode className="w-4 h-4" /> Imprimir QRs
+          </button>
+        )}
         <button
           onClick={addProduct}
           disabled={atLimit}
           className="text-sm font-medium px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
           title={atLimit ? `Limite de ${MAX_PRODUCTS} produtos atingido` : 'Adicionar produto'}
         >+ Adicionar produto</button>
+        </div>
       </div>
 
       {products.length === 0 && (
@@ -89,7 +108,7 @@ export default function ProductsTab({ data, setData }) {
       <div className="space-y-3" data-drag-list>
         {products.map((p, index) => (
           <div key={p._id || `new-${index}`} {...drag.itemProps(index)} className="bg-gray-50 p-4 rounded-lg border transition-shadow data-[dragging=true]:ring-2 data-[dragging=true]:ring-blue-400 data-[dragging=true]:shadow-lg data-[dragging=true]:relative data-[dragging=true]:z-10">
-            <div className="flex gap-4">
+            <div className="flex flex-wrap sm:flex-nowrap gap-4">
               {/* Foto */}
               <label className="cursor-pointer flex-shrink-0">
                 <div className="w-24 h-24 rounded-lg border-2 border-dashed border-gray-300 bg-white flex items-center justify-center overflow-hidden hover:border-blue-500 transition-colors">
@@ -106,7 +125,7 @@ export default function ProductsTab({ data, setData }) {
               </label>
 
               {/* Campos */}
-              <div className="flex-grow space-y-2">
+              <div className="order-last sm:order-none w-full sm:w-auto sm:flex-1 min-w-0 space-y-2">
                 <input aria-label="Nome do produto"
                   type="text" value={p.name}
                   onChange={(e) => updateProduct(index, 'name', e.target.value)}
@@ -185,11 +204,12 @@ export default function ProductsTab({ data, setData }) {
                   placeholder="Descrição (opcional): ingredientes, tamanho, detalhes"
                   className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                 />
+                <ProductPageEditor product={p} onChange={(change) => patchProduct(p._id, change)} onPrintQr={() => printer.current.print([p])} />
                 <OptionGroupsEditor groups={p.optionGroups || []} onChange={(g) => updateProduct(index, 'optionGroups', g)} />
               </div>
 
               {/* Ações */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 ml-auto sm:ml-0">
                 <button type="button" aria-label={`Arrastar ${p.name || ''}`} {...drag.handleProps(index)} className="p-1 text-gray-400 hover:text-gray-700 select-none">
                   <GripVertical className="w-4 h-4" />
                 </button>

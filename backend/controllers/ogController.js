@@ -139,7 +139,7 @@ exports.bySlug = async (req, res) => {
 exports.byTag = async (req, res) => {
   try {
     const user = await findProfileByTag(req.params.id, FIELDS);
-    return user ? renderUserOrUnavailable(res, user) : renderNotFound(res);
+    return user ? renderUserOrUnavailable(res, user, req.query.p) : renderNotFound(res); // ?p= no QR do produto
   } catch (error) {
     console.error('og byTag error:', error.message);
     renderNotFound(res);

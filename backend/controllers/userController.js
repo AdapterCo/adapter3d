@@ -6,6 +6,7 @@ const { slugTakenByTag } = require('../utils/tagSlug');
 const { findProfileBySlug, findProfileByTag } = require('../utils/findProfile');
 const { missingNames, messageFor } = require('../utils/saveErrors');
 const { optimizeImage } = require('../services/imageProcessor');
+const { sanitizeProductPage } = require('../utils/productPage');
 
 const PUBLIC_FIELDS = [
   'slug', 'profileType', 'name', 'avatar', 'theme',
@@ -98,6 +99,7 @@ function collectImageUrls(user) {
   if (user?.theme?.backgroundImage) urls.add(user.theme.backgroundImage);
   for (const p of (user?.products || [])) {
     if (p?.image) urls.add(p.image);
+    for (const url of (p?.gallery || [])) urls.add(url);
   }
   return urls;
 }
@@ -119,7 +121,7 @@ function cleanupOrphanedImages(before, after) {
     // perfis que guardam a mesma imagem com outro prefixo (ex.: domínio antigo).
     const endsWithKey = { $regex: `/${key.replace(/[.]/g, '\\.')}$` };
     User.exists({
-      $or: [{ avatar: endsWithKey }, { 'theme.backgroundImage': endsWithKey }, { 'products.image': endsWithKey }]
+      $or: [{ avatar: endsWithKey }, { 'theme.backgroundImage': endsWithKey }, { 'products.image': endsWithKey }, { 'products.gallery': endsWithKey }]
     })
       .then(stillUsed => (stillUsed ? null : storage.deleteByUrl(url)))
       .catch(err => console.warn('Falha ao deletar imagem órfã do MinIO:', url, err.message));
@@ -179,6 +181,7 @@ exports.updateUser = async (req, res) => {
     if (Array.isArray(updates.products)) {
       updates.products = updates.products.map((p) => ({
         ...p,
+        ...sanitizeProductPage(p),
         categoryId: p?.categoryId && OBJECT_ID_REGEX.test(String(p.categoryId)) ? p.categoryId : null,
         optionGroups: sanitizeOptionGroups(p?.optionGroups)
       }));
@@ -235,7 +238,7 @@ exports.updateUser = async (req, res) => {
 
     // Snapshot anterior pra detectar imagens órfãs depois do update.
     const before = await User.findOne({ id })
-      .select('avatar theme.backgroundImage products.image')
+      .select('avatar theme.backgroundImage products.image products.gallery')
       .lean();
 
     const user = await User.findOneAndUpdate(

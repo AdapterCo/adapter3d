@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { MAX_GALLERY, MAX_SPECS, isVideoUrl } = require('../utils/productPage');
 
 const linkSchema = new mongoose.Schema({
   title: { type: String, maxlength: 100 },
@@ -44,6 +45,24 @@ const productSchema = new mongoose.Schema({
   description: { type: String, trim: true, maxlength: 500, default: '' },
   compareAtPrice: { type: Number, min: 0, default: 0 }, // preço "de" (riscado) quando > price
   soldOut: { type: Boolean, default: false }, // aparece, mas não pode ser pedido
+  // Página do produto: fotos além da principal, vídeo e ficha técnica.
+  gallery: {
+    type: [{ type: String, maxlength: 500 }],
+    default: [],
+    validate: { validator: (a) => a.length <= MAX_GALLERY, message: `Máximo de ${MAX_GALLERY + 1} fotos por produto.` }
+  },
+  video: {
+    type: String, trim: true, maxlength: 300, default: '',
+    validate: { validator: isVideoUrl, message: 'Vídeo do produto: cole o link de um vídeo do YouTube ou do Instagram.' }
+  },
+  specs: {
+    type: [new mongoose.Schema({
+      name: { type: String, trim: true, maxlength: 40, default: '' },
+      value: { type: String, trim: true, maxlength: 120, default: '' }
+    }, { _id: false })],
+    default: [],
+    validate: { validator: (a) => a.length <= MAX_SPECS, message: `Máximo de ${MAX_SPECS} linhas na ficha técnica de cada produto.` }
+  },
   // Variações e adicionais: ex. "Tamanho" (escolha 1) e "Adicionais" (até 3).
   optionGroups: {
     type: [optionGroupSchema],
