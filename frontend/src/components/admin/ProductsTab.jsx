@@ -6,6 +6,8 @@ import { centsToInput, inputToCents, newObjectId } from './utils';
 import { askConfirm, toastError } from '../../services/feedback';
 import ProductPageEditor from './ProductPageEditor';
 import ProductQrPrinter from './ProductQrPrinter';
+import NfcWriter from './NfcWriter';
+import { productQrUrl } from '../../utils/productLink';
 
 // Limite padrão; o real vem do plano (data.productLimit: 30, 50 ou 100).
 const DEFAULT_MAX_PRODUCTS = 30;
@@ -17,6 +19,7 @@ export default function ProductsTab({ data, setData }) {
   const atLimit = products.length >= MAX_PRODUCTS;
 
   const printer = useRef(null);
+  const [nfcProduct, setNfcProduct] = useState(null);
   const printable = products.filter(p => p.isVisible !== false && p.name);
 
   const addProduct = () => {
@@ -76,6 +79,7 @@ export default function ProductsTab({ data, setData }) {
   return (
     <div className="space-y-6 max-w-3xl">
       <ProductQrPrinter ref={printer} data={data} />
+      {nfcProduct && <NfcWriter url={productQrUrl(data.id, nfcProduct._id)} opens={`O produto ${nfcProduct.name || ''}`.trim()} onClose={() => setNfcProduct(null)} />}
       <div className="flex flex-wrap gap-2 justify-between items-center border-b pb-2">
         <div>
           <h3 className="font-semibold text-lg">Produtos</h3>
@@ -204,7 +208,7 @@ export default function ProductsTab({ data, setData }) {
                   placeholder="Descrição (opcional): ingredientes, tamanho, detalhes"
                   className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                 />
-                <ProductPageEditor product={p} products={products} isMenu={data.profileType === 'menu'} onChange={(change) => patchProduct(p._id, change)} onPrintQr={() => printer.current.print([p])} />
+                <ProductPageEditor product={p} products={products} isMenu={data.profileType === 'menu'} onChange={(change) => patchProduct(p._id, change)} onPrintQr={() => printer.current.print([p])} onWriteTag={() => setNfcProduct(p)} />
                 <OptionGroupsEditor groups={p.optionGroups || []} onChange={(g) => updateProduct(index, 'optionGroups', g)} />
               </div>
 

@@ -89,7 +89,7 @@ function LockWithNfcTools() {
   );
 }
 
-export default function NfcWriter({ url, onClose }) {
+export default function NfcWriter({ url, opens = 'Seu perfil', onClose }) {
   const [platform] = useState(detectPlatform);
   // idle | writing | verifying | written | locking | lockUnsure | locked | error
   const [status, setStatus] = useState('idle');
@@ -279,7 +279,7 @@ export default function NfcWriter({ url, onClose }) {
             <div className="text-center space-y-2 py-2">
               <CheckCircle2 className="w-14 h-14 mx-auto text-green-600" />
               <p className="font-semibold">Tag gravada!</p>
-              <p className="text-sm text-gray-600">Teste: com a tela desbloqueada, aproxime a tag do celular. Seu perfil deve abrir.</p>
+              <p className="text-sm text-gray-600">Teste: com a tela desbloqueada, aproxime a tag do celular. {opens} deve abrir.</p>
             </div>
             {note && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">{note}</p>}
             {showBrowserLock ? (

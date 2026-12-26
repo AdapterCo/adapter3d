@@ -5,8 +5,8 @@ import { copyText } from '../services/feedback';
 
 export const productUrl = (slug, productId) => `${window.location.origin}/${slug}?p=${encodeURIComponent(productId)}`;
 
-// Endereço permanente (o da tag) usado nos QRs impressos: continua valendo se o
-// lojista trocar o link. qr=1 avisa na mensagem que a pessoa viu na vitrine.
+// Endereço permanente (o da tag) usado nos QRs impressos e nas tags NFC: continua valendo se o
+// lojista trocar o link. qr=1 avisa na mensagem que a pessoa viu na loja.
 export const productQrUrl = (tagId, productId) => `${window.location.origin}/tag/${encodeURIComponent(tagId)}?p=${encodeURIComponent(productId)}&qr=1`;
 
 export function cameFromQr() {

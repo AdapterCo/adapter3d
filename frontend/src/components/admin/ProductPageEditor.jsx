@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Loader2, Plus, QrCode, Star, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Nfc, Plus, QrCode, Star, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { toastError } from '../../services/feedback';
 import { parseVideo } from '../../utils/video';
@@ -10,7 +10,7 @@ const MAX_SPECS = 20;
 
 // Mais fotos, vídeo, detalhes e QR do produto. onChange recebe um patch ou
 // uma função (produto atual -> patch), para não desfazer edições durante o envio.
-export default function ProductPageEditor({ product, products, isMenu, onChange, onPrintQr }) {
+export default function ProductPageEditor({ product, products, isMenu, onChange, onPrintQr, onWriteTag }) {
   const gallery = product.gallery || [];
   const specs = product.specs || [];
   const filled = gallery.length + specs.length + (product.video ? 1 : 0);
@@ -64,7 +64,7 @@ export default function ProductPageEditor({ product, products, isMenu, onChange,
   return (
     <div className="border rounded-lg bg-white">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-700 text-left">
-        <span>Fotos, vídeo, detalhes e QR {filled > 0 && <span className="text-gray-600 font-normal">({filled})</span>}</span>
+        <span>Fotos, vídeo, detalhes, QR e NFC {filled > 0 && <span className="text-gray-600 font-normal">({filled})</span>}</span>
         {open ? <ChevronUp className="w-4 h-4 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 flex-shrink-0" />}
       </button>
       {open && (
@@ -127,8 +127,11 @@ export default function ProductPageEditor({ product, products, isMenu, onChange,
           </div>
 
           <div>
+            <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onPrintQr} className="px-3 py-2 rounded-lg border text-sm font-medium inline-flex items-center gap-2 hover:bg-gray-50"><QrCode className="w-4 h-4" /> Imprimir QR deste produto</button>
-            <p className="text-xs text-gray-500 mt-1">{isMenu ? 'Cole na mesa, no balcão ou no cartaz do prato: o cliente abre direto neste item.' : 'Cole na etiqueta, na prateleira ou no vidro da vitrine: o cliente vê fotos e preço mesmo com a loja fechada.'} Salve o produto antes de usar.</p>
+            <button type="button" onClick={onWriteTag} className="px-3 py-2 rounded-lg border text-sm font-medium inline-flex items-center gap-2 hover:bg-gray-50"><Nfc className="w-4 h-4" /> Gravar tag NFC deste produto</button>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">{isMenu ? 'Na mesa, no balcão ou no cartaz do prato, o cliente abre direto neste item.' : 'Dentro da loja, use a tag ou o QR na etiqueta ou na prateleira. No vidro da vitrine use o QR: a tag só lê com o celular encostado.'} Salve o produto antes de usar.</p>
           </div>
         </div>
       )}
